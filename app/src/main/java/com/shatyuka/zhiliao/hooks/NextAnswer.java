@@ -47,7 +47,8 @@ public class NextAnswer implements IHook {
             initLayout = Helper.getMethodByParameterTypes(MixShortContainerFragment, 1, View.class);
 
             if (MixShortContainerFragment != null) {
-                String[] nextButton_names = new String[]{"t", "f", "e", "M", "L", "d"};
+                // 11.16.0: d; 11.18.0: q (same typed slot after obfuscation shift).
+                String[] nextButton_names = new String[]{"d", "q", "t", "f", "e", "M", "L"};
                 for (String name : nextButton_names) {
                     try {
                         Field field = MixShortContainerFragment.getDeclaredField(name);
