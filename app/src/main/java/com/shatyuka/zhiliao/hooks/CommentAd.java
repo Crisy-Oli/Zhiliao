@@ -3,9 +3,9 @@ package com.shatyuka.zhiliao.hooks;
 import android.content.Context;
 
 import com.shatyuka.zhiliao.Helper;
+import com.shatyuka.zhiliao.compat.ListFilters;
 
 import java.lang.reflect.Field;
-import java.util.ArrayList;
 import java.util.List;
 
 import de.robv.android.xposed.XC_MethodHook;
@@ -51,18 +51,8 @@ public class CommentAd implements IHook {
             return;
 
         List<?> data = (List<?>) raw;
-        ArrayList<Object> filtered = null;
-        for (int i = 0; i < data.size(); i++) {
-            Object item = data.get(i);
-            if (item != null && commentListAd.isInstance(item)) {
-                if (filtered == null)
-                    filtered = new ArrayList<>(data.subList(0, i));
-            } else if (filtered != null) {
-                filtered.add(item);
-            }
-        }
-        // Do not mutate a potentially immutable deserialized list in-place.
-        if (filtered != null)
+        List<?> filtered = ListFilters.withoutType(data, commentListAd);
+        if (filtered != data)
             commentData.set(value, filtered);
     }
 
