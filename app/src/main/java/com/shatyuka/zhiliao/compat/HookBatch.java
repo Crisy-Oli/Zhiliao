@@ -49,6 +49,15 @@ public final class HookBatch {
         }
     }
 
+    private static void safelyReport(FailureSink sink, IHook hook,
+                                     String phase, Throwable error) {
+        try {
+            sink.failed(hook, phase, error);
+        } catch (Throwable ignored) {
+            // Logging infrastructure must not break unrelated hook registration.
+        }
+    }
+
     public static Report run(IHook[] hooks, ClassLoader loader, FailureSink errors) {
         if (hooks == null || errors == null)
             throw new IllegalArgumentException("hooks and errors are mandatory");
@@ -70,7 +79,7 @@ public final class HookBatch {
                 initialized = true;
             } catch (Throwable error) {
                 failures.add(hook.getName());
-                errors.failed(hook, "init", error);
+                safelyReport(errors, hook, "init", error);
             }
             if (!initialized) {
                 timings.add(new Timing(hook.getName(),
@@ -83,7 +92,7 @@ public final class HookBatch {
                 completed++;
             } catch (Throwable error) {
                 failures.add(hook.getName());
-                errors.failed(hook, "hook", error);
+                safelyReport(errors, hook, "hook", error);
             }
             timings.add(new Timing(hook.getName(),
                     System.nanoTime() - featureStartedAt,
