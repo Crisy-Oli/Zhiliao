@@ -3,7 +3,7 @@ package com.shatyuka.zhiliao.hooks;
 import android.content.Context;
 
 import com.shatyuka.zhiliao.Helper;
-import com.shatyuka.zhiliao.compat.ListFilters;
+import com.shatyuka.zhiliao.compat.FeedBatchFilter;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -47,12 +47,7 @@ public class FeedAd implements IHook {
     }
 
     private static List<?> withoutFeedAds(List<?> original) {
-        // Never turn a nonempty batch into an empty batch at a pagination/
-        // refresh boundary: certain versions treat the resulting empty batch
-        // as "no more data" even when an opaque cursor still has more pages.
-        List<?> filtered = ListFilters.withoutType(original, FeedAdvert);
-        return original != null && !original.isEmpty()
-                && filtered != null && filtered.isEmpty() ? original : filtered;
+        return FeedBatchFilter.withoutAdsSafely(original, FeedAdvert);
     }
 
     @Override
