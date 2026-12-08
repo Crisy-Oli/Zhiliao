@@ -130,7 +130,7 @@ public class Helper {
     private static Class<?> findOptionalClass(ClassLoader loader, String name) {
         try {
             return loader.loadClass(name);
-        } catch (ClassNotFoundException | NoClassDefFoundError ignored) {
+        } catch (ClassNotFoundException | LinkageError ignored) {
             XposedBridge.log("[Zhiliao] Optional class not found: " + name);
             return null;
         }
