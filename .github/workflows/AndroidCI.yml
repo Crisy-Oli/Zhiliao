@@ -40,6 +40,10 @@ jobs:
             echo releaseStoreFile='${{ github.workspace }}/key.jks' >> gradle.properties
             echo ${{ secrets.KEY_STORE }} | base64 --decode > key.jks
           fi
+      - name: Validate static compatibility contracts
+        run: |
+          python3 -m py_compile scripts/check_host_apk.py scripts/check_source_invariants.py
+          python3 scripts/check_source_invariants.py
       - name: Validate host APK scanner source
         run: python3 -m py_compile scripts/check_host_apk.py
       - name: Property and unit tests
