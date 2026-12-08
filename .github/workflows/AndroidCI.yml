@@ -47,8 +47,6 @@ jobs:
           python3 -m py_compile scripts/check_host_apk.py scripts/check_source_invariants.py scripts/audit_hook_anchors.py
           python3 scripts/check_source_invariants.py
           python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
-      - name: Validate host APK scanner source
-        run: python3 -m py_compile scripts/check_host_apk.py
       - name: Property and unit tests
         run: bash ./gradlew testDebugUnitTest
       - name: Validate signing mode
