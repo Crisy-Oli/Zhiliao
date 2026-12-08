@@ -84,6 +84,18 @@ public class Hooks {
         XposedBridge.log("[Zhiliao] Processed " + report.completedWithoutException
                 + "/" + report.attempts + " hooks without initialization errors; "
                 + "not an on-device functional test");
+        java.util.List<HookBatch.Timing> slowest = new java.util.ArrayList<>(report.timings);
+        slowest.sort((a, b) -> Long.compare(b.elapsedNanos, a.elapsedNanos));
+        StringBuilder perf = new StringBuilder("[Zhiliao] Hook installation ")
+                .append(report.totalElapsedNanos / 1_000_000L).append("ms; slowest: ");
+        for (int i = 0; i < Math.min(3, slowest.size()); i++) {
+            HookBatch.Timing t = slowest.get(i);
+            if (i > 0)
+                perf.append(", ");
+            perf.append(t.feature).append("=")
+                    .append(t.elapsedNanos / 1_000_000L).append("ms");
+        }
+        XposedBridge.log(perf.toString());
         if (!report.failedFeatures.isEmpty() && Helper.prefs != null
                 && !Helper.prefs.getBoolean("switch_hidetoast", false)) {
             Helper.toast(report.failedFeatures.size()
