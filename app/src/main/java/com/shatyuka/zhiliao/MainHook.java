@@ -6,7 +6,7 @@ import android.content.Context;
 import android.widget.Toast;
 
 import java.io.File;
-import java.util.concurrent.atomic.AtomicBoolean;
+import com.shatyuka.zhiliao.compat.InitOnceGate;
 
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.IXposedHookZygoteInit;
@@ -17,7 +17,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class MainHook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
     static String modulePath;
-    private static final AtomicBoolean applicationInitialized = new AtomicBoolean(false);
+    private static final InitOnceGate applicationInitialized = new InitOnceGate();
 
     private native void initNative();
 
@@ -85,7 +85,7 @@ public class MainHook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!(param.args[0] instanceof Application)
-                            || !applicationInitialized.compareAndSet(false, true))
+                            || !applicationInitialized.tryEnter())
                         return;
                     try {
                         Helper.context = ((Application) param.args[0]).getApplicationContext();
