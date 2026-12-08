@@ -52,6 +52,33 @@ def main():
             "Optional WebViewClient wrapper not found" in helper,
             "Optional host class discovery cannot gate all features")
 
+    # Every hot-path / cross-version fix needs at least a structural
+    # regression gate until a real Android device test can verify behavior.
+    require("ListFilters.withoutType" in source("hooks/FeedAd.java")
+            and "ListFilters.withoutType" in source("hooks/CommentAd.java"),
+            "Both ad-list paths use non-mutating shared filtering")
+    require("StreamTransforms.hideSearchWords" in source("hooks/AnswerAd.java"),
+            "Answer WebView responses use bounded byte-preserving transformation")
+    require("MethodShapes.uniqueExact" in source("hooks/RedDot.java")
+            and "MethodShapes.uniqueExact" in source("hooks/AnswerAd.java"),
+            "Red dot and answer hooks reject ambiguous method return types")
+    require("safeLegacyNavHook" in source("hooks/NavRes.java")
+            and "candidate.getReturnType() == void.class" in source("hooks/NavRes.java"),
+            "Navigation style never substitutes null for a non-void result")
+    require("modernEnterAction" in source("hooks/FullScreen.java")
+            and "candidate.getReturnType() == void.class" in source("hooks/FullScreen.java"),
+            "Full-screen suppression targets a void enter action")
+    require("findBooleanParameterMethod" in source("hooks/AutoRefresh.java"),
+            "Refresh candidates are resolved independently")
+    require("if (MoreVipData != null)" in source("hooks/VIPBanner.java"),
+            "Missing VIP data class does not crash optional VIP suppression")
+    require("optionalField" in source("hooks/SearchAd.java"),
+            "Missing search result fields cannot block all search filters")
+    require("Zhiliao-CacheCleaner" in source("hooks/Cleaner.java"),
+            "Recursive cache cleaner runs off the UI thread")
+    require("hookAllConstructors(android.webkit.WebView.class" not in source("hooks/WebView.java"),
+            "WebView debugging does not instrument every WebView constructor")
+
     required_tests = [
         "CompatClassFinderTest.java",
         "JacksonConvertersTest.java",
