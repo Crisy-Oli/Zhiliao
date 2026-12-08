@@ -1,9 +1,9 @@
 package com.shatyuka.zhiliao.hooks;
 
 import com.shatyuka.zhiliao.Helper;
+import com.shatyuka.zhiliao.compat.FeedRefreshPolicy;
 
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
@@ -45,13 +45,7 @@ public final class AutoRefresh implements IHook {
             return null;
         Method candidate = null;
         for (Method method : manager.getDeclaredMethods()) {
-            Class<?>[] args = method.getParameterTypes();
-            if (!"tryRefresh".equals(method.getName())
-                    || method.getReturnType() != void.class
-                    || args.length != 4
-                    || args[0] != long.class || args[1] != int.class
-                    || !args[2].isInterface()
-                    || !Modifier.isAbstract(args[3].getModifiers()))
+            if (!FeedRefreshPolicy.isVerifiedAutoScheduler(method))
                 continue;
             if (candidate != null)
                 return null; // Ambiguous; never guess a critical feed hook.
