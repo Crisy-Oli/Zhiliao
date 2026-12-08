@@ -28,6 +28,16 @@ public final class StreamTransforms {
                 }
             }
             if (found) {
+                // A JSON property key must be followed by optional whitespace
+                // and ':'. Do not modify an ordinary string value.
+                int afterQuote = i + needle.length;
+                while (afterQuote < input.length &&
+                        (input[afterQuote] == ' ' || input[afterQuote] == '\n'
+                         || input[afterQuote] == '\r' || input[afterQuote] == '\t'))
+                    afterQuote++;
+                found = afterQuote < input.length && input[afterQuote] == ':';
+            }
+            if (found) {
                 if (out == null)
                     out = new ByteArrayOutputStream(input.length + 24);
                 out.write(input, last, i - last);
