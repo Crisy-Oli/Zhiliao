@@ -2,8 +2,7 @@ package com.shatyuka.zhiliao;
 
 import android.widget.Toast;
 
-import java.util.ArrayList;
-import java.util.List;
+import com.shatyuka.zhiliao.compat.HookBatch;
 
 import com.shatyuka.zhiliao.hooks.AnswerAd;
 import com.shatyuka.zhiliao.hooks.AnswerListAd;
@@ -76,26 +75,19 @@ public class Hooks {
     };
 
     public static void init(final ClassLoader classLoader) {
-        List<String> failed = new ArrayList<>();
-        int loaded = 0;
-        for (IHook hook : hooks) {
-            try {
-                hook.init(classLoader);
-                hook.hook();
-                loaded++;
-            } catch (Throwable e) {
-                String name = hook.getName();
-                failed.add(name);
-                XposedBridge.log("[Zhiliao] Hook initialization failed: " + name + ": " + e);
-                XposedBridge.log(e);
-            }
-        }
-        XposedBridge.log("[Zhiliao] Initialized " + loaded + "/" + hooks.length
-                + " hooks for Zhihu " + Helper.packageInfo.versionName);
-        if (!failed.isEmpty() && !Helper.prefs.getBoolean("switch_hidetoast", false)) {
-            // One notification avoids a long toast queue after each Zhihu launch.
-            Helper.toast(failed.size() + " 项功能未能加载，请查看 LSPosed 日志",
-                    Toast.LENGTH_LONG);
+        HookBatch.Report report = HookBatch.run(hooks, classLoader, (hook, phase, error) -> {
+            XposedBridge.log("[Zhiliao] " + phase + " failed: " + hook.getName());
+            XposedBridge.log(error);
+        });
+        // Completion means no exception; it does not prove that a Hook
+        // installed anything or that the user-facing behavior is correct.
+        XposedBridge.log("[Zhiliao] Processed " + report.completedWithoutException
+                + "/" + report.attempts + " hooks without initialization errors; "
+                + "not an on-device functional test");
+        if (!report.failedFeatures.isEmpty() && Helper.prefs != null
+                && !Helper.prefs.getBoolean("switch_hidetoast", false)) {
+            Helper.toast(report.failedFeatures.size()
+                    + " 项功能初始化异常；请检查 LSPosed 日志", Toast.LENGTH_LONG);
         }
     }
 }
