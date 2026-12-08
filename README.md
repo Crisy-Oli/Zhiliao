@@ -1,5 +1,42 @@
 # 知了
 
+> **Crisy-Oli 维护版 · Cross-Version（开发分支）**
+>
+> 本分支在原 `shatyuka/Zhiliao` 基础上维护。当前重点支持知乎 **11.16.0 (41605)** / **11.18.0 (41812)**，并增加对未来混淆更新的容错机制。
+> **CI 构建通过 ≠ 31 项功能实机验证通过**。目前仍须在真实 Android + LSPosed 环境完成逐项验收。
+> 该版本不是原作者发布的正式版本，使用前请备份原模块设置。
+
+## 当前维护版下载与兼容检查
+
+- [维护分支](https://github.com/Crisy-Oli/Zhiliao/tree/dev/cross-version-11.18)
+- [GitHub Actions 自动构建](https://github.com/Crisy-Oli/Zhiliao/actions/workflows/AndroidCI.yml)：选择最新成功的 `dev/cross-version-11.18` 运行，下载 Artifact，解压获取签名 APK
+- [正式的静态兼容性说明与证明界限](docs/compatibility/cross-version-invariants.md)
+- [按 Bug 编号维护的回归测试与验收门槛](docs/compatibility/quality-gates.md)
+
+### 本地验证
+
+```bash
+# JVM 属性测试（旧版依赖真实 Android 的 HookTest 不会冒充单测通过）
+./gradlew testDebugUnitTest
+
+# 编译、资源和 native 依赖检查
+./gradlew assembleRelease
+
+# 不用反编译全部 APK，直接按 DEX 类、方法和字段做结构检查
+python3 scripts/check_host_apk.py "知乎-11.18.0(41812).apk"
+python3 scripts/audit_hook_anchors.py "知乎-11.18.0(41812).apk" --baseline "知乎-11.16.0(41605).apk" --json
+
+# 不变量与结构回归检查
+python3 scripts/check_source_invariants.py
+```
+
+**版本兼容策略：** 已知签名先精确查找，混淆类型采用有限候选 + 结构匹配。单个可选类缺失时只影响对应 Hook，不再令所有 Hook 初始化失败；不确定返回类型时安全跳过，避免引入闪退。仍不能保证每次知乎升级都无需补丁。
+
+### 性能和代码规模
+
+当前已消除“下一个回答按钮”功能对全局 `View.setVisibility()`、`ViewGroup.addView()` 的拦截，并对启动初始化、WebView、过滤列表和清理 I/O 进行优化。具体收益应以同机型相同知乎版本的冷启动/P95、帧耗时、内存和耗电对照测试报告为准。**未测得整体 100 倍加速，也未达到删除 50% 代码的目标；不能以简化代码为由删掉尚未验收的功能。**
+
+
 知乎去广告Xposed模块
 
 [![Chat](https://img.shields.io/badge/Telegram-Chat-blue.svg?logo=telegram)](https://t.me/joinchat/OibCWxbdCMkJ2fG8J1DpQQ)
