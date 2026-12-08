@@ -41,17 +41,14 @@ public class AutoRefresh implements IHook {
             return;
 
         try {
-            Class<?> BaseTabChildFragment = classLoader.loadClass("com.zhihu.android.app.feed.ui.fragment.BaseTabChildFragment");
-            try {
-                returnTopOrRefresh = BaseTabChildFragment.getMethod("a", boolean.class);
-                returnTopAndRefresh = BaseTabChildFragment.getMethod("b", boolean.class);
-            } catch (NoSuchMethodException ignored) {
-                try {
-                    returnTopOrRefresh = BaseTabChildFragment.getMethod("returnTopOrRefresh", boolean.class);
-                    returnTopAndRefresh = BaseTabChildFragment.getMethod("returnTopAndRefresh", boolean.class);
-                } catch (NoSuchMethodException ignored2) {
-                }
-            }
+            Class<?> tab = classLoader.loadClass(
+                    "com.zhihu.android.app.feed.ui.fragment.BaseTabChildFragment");
+            // These methods evolve independently. The old combined try/catch
+            // dropped both hooks when only one was renamed or removed.
+            returnTopOrRefresh = findBooleanParameterMethod(tab,
+                    "returnTopOrRefresh", "a", int.class);
+            returnTopAndRefresh = findBooleanParameterMethod(tab,
+                    "returnTopAndRefresh", "b", void.class);
         } catch (ClassNotFoundException ignored) {
         }
 
@@ -171,6 +168,19 @@ public class AutoRefresh implements IHook {
                 });
             }
         }
+    }
+
+    private static Method findBooleanParameterMethod(Class<?> clazz, String stable,
+                                                      String obfuscated, Class<?> resultType) {
+        for (String candidate : new String[]{stable, obfuscated}) {
+            try {
+                Method method = clazz.getMethod(candidate, boolean.class);
+                if (method.getReturnType() == resultType)
+                    return method;
+            } catch (NoSuchMethodException ignored) {
+            }
+        }
+        return null;
     }
 
     private boolean findTryRefreshMethod(Class<?> clazz) {
