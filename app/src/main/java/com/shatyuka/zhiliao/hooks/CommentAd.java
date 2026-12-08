@@ -27,6 +27,8 @@ public class CommentAd implements IHook {
 
     @Override
     public void init(ClassLoader classLoader) throws Throwable {
+        if (Helper.prefs != null && !enabled())
+            return;
         try {
             commentListAd = classLoader.loadClass("com.zhihu.android.api.model.CommentListAd");
         } catch (ClassNotFoundException ignored) {
@@ -62,7 +64,7 @@ public class CommentAd implements IHook {
     @Override
     public void hook() throws Throwable {
         // Retain compatibility with versions that still have the resolver.
-        try {
+        if (Helper.MorphAdHelper != null) try {
             XposedHelpers.findAndHookMethod(Helper.MorphAdHelper, "resolveCommentAdParam",
                     Context.class, commentListAd, Boolean.class, new XC_MethodHook() {
                         @Override
@@ -93,8 +95,14 @@ public class CommentAd implements IHook {
         }
 
         // Additional fallback for lists populated later by a presenter or adapter.
-        Class<?> paging = Helper.context.getClassLoader().loadClass(
-                "com.zhihu.android.app.ui.fragment.paging.BasePagingFragment");
+        Class<?> paging;
+        try {
+            paging = Helper.context.getClassLoader().loadClass(
+                    "com.zhihu.android.app.ui.fragment.paging.BasePagingFragment");
+        } catch (ClassNotFoundException | LinkageError ignored) {
+            // Converter hooks remain active even if the paging UI changes.
+            return;
+        }
         XC_MethodHook beforeDisplay = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
