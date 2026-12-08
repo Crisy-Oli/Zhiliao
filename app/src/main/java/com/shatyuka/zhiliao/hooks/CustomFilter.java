@@ -123,13 +123,6 @@ public class CustomFilter implements IHook {
                 boolean checkMarket = Helper.prefs.getBoolean("switch_marketcard", false);
                 if (!checkCards && !checkMarket)
                     return;
-                // Common case: only the default sponsored-card filter is enabled.
-                // Avoid reading titles, authors and nested content unnecessarily.
-                // Default feed-ad removal is handled at the list boundary.
-                // Do not turn a JSON deserializer's result into null merely
-                // because the default switch_feedad setting is enabled.
-                boolean typeOnly = false;
-
                 Object result = param.getResult();
                 if (result == null)
                     return;
@@ -137,11 +130,6 @@ public class CustomFilter implements IHook {
                 if (checkCards && ApiTemplateRoot.isInstance(result)) {
                     Object extra = read(ApiTemplateRoot_extra, result);
                     String type = readText(Helper.DataUnique_type, extra);
-                    if (typeOnly) {
-                        if ("SvipActivity".equals(type))
-                            param.setResult(null);
-                        return;
-                    }
                     Object card = read(ApiTemplateRoot_common_card, result);
                     Object feed = read(ApiFeedCard_feed_content, card);
 
@@ -165,11 +153,6 @@ public class CustomFilter implements IHook {
                 } else if (checkCards && Card != null && Card.isInstance(result)) {
                     String type = readText(Card_Extra_contentType,
                             read(Card_extra, result));
-                    if (typeOnly) {
-                        if ("SvipActivity".equals(type))
-                            param.setResult(null);
-                        return;
-                    }
                     boolean hasVideo = false;
                     String title = null;
                     String author = null;
