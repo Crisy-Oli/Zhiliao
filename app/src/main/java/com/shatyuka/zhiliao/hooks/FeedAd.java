@@ -3,9 +3,9 @@ package com.shatyuka.zhiliao.hooks;
 import android.content.Context;
 
 import com.shatyuka.zhiliao.Helper;
+import com.shatyuka.zhiliao.compat.ListFilters;
 
 import java.lang.reflect.Field;
-import java.util.ArrayList;
 import java.util.List;
 
 import de.robv.android.xposed.XC_MethodHook;
@@ -45,20 +45,7 @@ public class FeedAd implements IHook {
     }
 
     private static List<?> withoutFeedAds(List<?> original) {
-        if (original == null || original.isEmpty())
-            return original;
-
-        ArrayList<Object> clean = null;
-        for (int i = 0; i < original.size(); i++) {
-            Object item = original.get(i);
-            if (item != null && FeedAdvert.isInstance(item)) {
-                if (clean == null)
-                    clean = new ArrayList<>(original.subList(0, i));
-            } else if (clean != null) {
-                clean.add(item);
-            }
-        }
-        return clean == null ? original : clean;
+        return ListFilters.withoutType(original, FeedAdvert);
     }
 
     @Override
