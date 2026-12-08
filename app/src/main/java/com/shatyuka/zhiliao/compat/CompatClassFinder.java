@@ -77,7 +77,7 @@ public final class CompatClassFinder {
         try {
             Class<?> candidate = loader.loadClass(name);
             return matcher.matches(candidate) ? candidate : null;
-        } catch (ClassNotFoundException | NoClassDefFoundError ignored) {
+        } catch (ClassNotFoundException | LinkageError ignored) {
             return null;
         } catch (Exception e) {
             // A candidate's reflection can fail; do not abort discovery.
