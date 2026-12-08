@@ -97,6 +97,23 @@ public class HookBatchTest {
     }
 
     @Test
+    public void faultyLoggingSinkDoesNotSkipLaterFeatures() {
+        Simulated first = new Simulated(0, true, false);
+        Simulated second = new Simulated(1, false, false);
+        HookBatch.Report report = HookBatch.run(
+                new IHook[]{first, second},
+                getClass().getClassLoader(),
+                (hook, stage, error) -> { throw new IllegalStateException("sink unavailable"); });
+        assertEquals(1, report.completedWithoutException);
+        assertEquals(1, second.hookCalls);
+        assertEquals(2, report.timings.size());
+        assertTrue(report.timings.get(0).elapsedNanos >= 0);
+        assertFalse(report.timings.get(0).noException);
+        assertTrue(report.timings.get(1).noException);
+        assertTrue(report.totalElapsedNanos >= 0);
+    }
+
+    @Test
     public void failureListCannotBeModifiedByCallers() {
         HookBatch.Report report = HookBatch.run(
                 new IHook[]{new Simulated(0, true, false)},
