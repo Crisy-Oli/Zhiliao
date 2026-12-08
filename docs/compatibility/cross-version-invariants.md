@@ -132,8 +132,10 @@ Those guarantees do not cover concurrent mutation or unusual iterator contracts.
 
 The former indexed loop is a counterexample to linear traversal:
 a sequential LinkedList of n items needs sum(min(i, n-1-i)) link traversals
-for indexed reads alone. The two iterator passes above visit at most 2n
-items, using O(n) time on standard sequential and random-access JDK lists.
+for indexed reads alone. The sequential implementation visits at most 2n items with two iterators.
+Lists declaring RandomAccess keep the original index-and-bulk-copy path:
+an iterator-only trial was slower for large array-backed lists.
+Both are O(n) for the corresponding standard JDK list implementations.
 The old loop fails the sequential-list regression immediately. Property tests
 now check order, identity, input integrity and idempotence on both list kinds.
 The benchmark for this change is an isolated JVM data-structure comparison,
