@@ -59,6 +59,26 @@ public class CompatClassFinderTest {
     }
 
     @Test
+    public void knownVersionFastPathHasBoundedClassLoaderProbes() {
+        class CountingLoader extends ClassLoader {
+            int probes;
+            CountingLoader(ClassLoader parent) { super(parent); }
+            @Override
+            public Class<?> loadClass(String name) throws ClassNotFoundException {
+                probes++;
+                return super.loadClass(name);
+            }
+        }
+        String prefix = "com.shatyuka.zhiliao.compat.";
+        CountingLoader loader = new CountingLoader(getClass().getClassLoader());
+        Class<?> result = CompatClassFinder.find(loader, prefix,
+                new String[]{prefix + "b1", prefix + "ad"}, 260,
+                clazz -> clazz == b1.class);
+        assertSame(b1.class, result);
+        assertEquals("Known symbols should skip the expensive fallback scan", 1, loader.probes);
+    }
+
+    @Test
     public void nonexistentSymbolsNeverEscapeAsErrors() {
         assertNull(CompatClassFinder.find(getClass().getClassLoader(),
                 "com.shatyuka.never_exists_", null, 64,
