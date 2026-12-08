@@ -37,9 +37,13 @@ public class VIPBanner implements IHook {
         try {
             VipEntranceView = classLoader.loadClass("com.zhihu.android.app.ui.fragment.more.more.widget.VipEntranceView");
             initView = VipEntranceView.getDeclaredMethod("a", Context.class);
-        } catch (ClassNotFoundException ignored) {
+        } catch (ClassNotFoundException | NoSuchMethodException ignored) {
             VipEntranceView = classLoader.loadClass("com.zhihu.android.premium.view.VipEntranceView");
-            initView_new = VipEntranceView.getDeclaredMethod("initView", Context.class);
+            try {
+                initView_new = VipEntranceView.getDeclaredMethod("initView", Context.class);
+            } catch (NoSuchMethodException optional) {
+                // Keep the setData/onClick hooks even without the layout initializer.
+            }
         }
 
         try {
@@ -85,7 +89,10 @@ public class VIPBanner implements IHook {
                 XposedHelpers.findAndHookMethod(NewMoreFragment, "a", MoreVipData, XC_MethodReplacement.returnConstant(null));
             }
 
-            XposedBridge.hookAllMethods(MoreVipData, "isLegal", XC_MethodReplacement.returnConstant(Boolean.FALSE));
+            if (MoreVipData != null) {
+                XposedBridge.hookAllMethods(MoreVipData, "isLegal",
+                        XC_MethodReplacement.returnConstant(Boolean.FALSE));
+            }
         }
     }
 }
