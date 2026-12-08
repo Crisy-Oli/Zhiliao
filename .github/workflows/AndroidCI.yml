@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ master, 'dev/zhihu-hook-maintenance' ]
+    branches: [ master, 'dev/zhihu-hook-maintenance', 'dev/cross-version-11.18' ]
 
 # Keep only the newest build for each branch when compatibility patches arrive rapidly.
 concurrency:
@@ -40,6 +40,8 @@ jobs:
             echo releaseStoreFile='${{ github.workspace }}/key.jks' >> gradle.properties
             echo ${{ secrets.KEY_STORE }} | base64 --decode > key.jks
           fi
+      - name: Property and unit tests
+        run: bash ./gradlew testDebugUnitTest
       - name: Build with Gradle
         run: bash ./gradlew -PappVerName=${{ env.VERSION }} assembleRelease
       - name: Verify Xposed APK contents
