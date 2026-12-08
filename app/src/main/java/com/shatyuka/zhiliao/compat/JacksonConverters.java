@@ -60,7 +60,7 @@ public final class JacksonConverters {
                 Class<?> candidate = loader.loadClass(name);
                 if (isResponseConverter(candidate))
                     results.add(candidate.getMethod("convert", Object.class));
-            } catch (ClassNotFoundException | NoClassDefFoundError | NoSuchMethodException ignored) {
+            } catch (ClassNotFoundException | LinkageError | NoSuchMethodException ignored) {
             }
         }
 
