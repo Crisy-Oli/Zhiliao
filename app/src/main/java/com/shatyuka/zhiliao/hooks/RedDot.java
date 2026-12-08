@@ -4,6 +4,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import com.shatyuka.zhiliao.Helper;
+import com.shatyuka.zhiliao.compat.MethodShapes;
 
 import java.lang.reflect.Method;
 
@@ -57,13 +58,13 @@ public class RedDot implements IHook {
         } catch (ClassNotFoundException ignored) {
         }
 
-        BottomNavMenuItemView_setUnreadCount = Helper.getMethodByParameterTypes(BottomNavMenuItemView, int.class);
-        BottomNavMenuItemViewForIconOnly_setUnreadCount = Helper.getMethodByParameterTypes(BottomNavMenuItemViewForIconOnly, int.class);
+        BottomNavMenuItemView_setUnreadCount = MethodShapes.uniqueExact(BottomNavMenuItemView, void.class, int.class);
+        BottomNavMenuItemViewForIconOnly_setUnreadCount = MethodShapes.uniqueExact(BottomNavMenuItemViewForIconOnly, void.class, int.class);
 
         try {
             Class<?> BaseBottomNavMenuItemView = classLoader.loadClass("com.zhihu.android.bottomnav.core.BaseBottomNavMenuItemView");
             Class<?> NavBadge = classLoader.loadClass("com.zhihu.android.bottomnav.api.model.NavBadge");
-            BaseBottomNavMenuItemView_setNavBadge = Helper.getMethodByParameterTypes(BaseBottomNavMenuItemView, NavBadge);
+            BaseBottomNavMenuItemView_setNavBadge = MethodShapes.uniqueExact(BaseBottomNavMenuItemView, void.class, NavBadge);
         } catch (ClassNotFoundException ignored) {
         }
 
