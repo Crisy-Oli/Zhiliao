@@ -1,11 +1,9 @@
 package com.shatyuka.zhiliao.hooks;
 
 import android.view.View;
-import android.view.ViewGroup;
 
 import com.shatyuka.zhiliao.Helper;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 import de.robv.android.xposed.XC_MethodHook;
@@ -13,114 +11,105 @@ import de.robv.android.xposed.XC_MethodReplacement;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 
+/**
+ * Removes next-answer affordances without intercepting every View in Zhihu.
+ * Hooks on View.setVisibility()/ViewGroup.addView() are intentionally forbidden:
+ * those hot-path methods are unrelated to the target feature.
+ */
 public class NextAnswer implements IHook {
-    static Class<?> NextContentAnimationView;
-    static Class<?> NextContentAnimationView_short;
-    static Class<?> MixShortContainerFragment;
-    static Class<?> PopupMenuNextButton;
-
-    static Method initView;
-    static Method initLayout;
-
-    static Field nextButton;
+    private static Class<?> mainNextView;
+    private static Class<?> shortNextView;
+    private static Class<?> popupNextButton;
 
     @Override
     public String getName() {
         return "移除下一个回答按钮";
     }
 
-    @Override
-    public void init(ClassLoader classLoader) throws Throwable {
-        if (!Helper.prefs.getBoolean("switch_mainswitch", false)
-                || !Helper.prefs.getBoolean("switch_nextanswer", false))
-            return;
+    private static boolean enabled() {
+        return Helper.prefs != null && Helper.prefs.getBoolean("switch_mainswitch", false)
+                && Helper.prefs.getBoolean("switch_nextanswer", false);
+    }
 
-        if (Helper.versionCode > 2614) {
-            NextContentAnimationView = classLoader.loadClass("com.zhihu.android.mix.widget.NextContentAnimationView");
-            try {
-                NextContentAnimationView_short = classLoader.loadClass("com.zhihu.android.mixshortcontainer.function.next.NextContentAnimationView");
-                MixShortContainerFragment = classLoader.loadClass("com.zhihu.android.mixshortcontainer.MixShortContainerFragment");
-            } catch (Throwable ignored) {
-            }
-
-            initView = Helper.getMethodByParameterTypes(MixShortContainerFragment, 0, View.class);
-            initLayout = Helper.getMethodByParameterTypes(MixShortContainerFragment, 1, View.class);
-
-            if (MixShortContainerFragment != null) {
-                // 11.16.0: d; 11.18.0: q (same typed slot after obfuscation shift).
-                String[] nextButton_names = new String[]{"d", "q", "t", "f", "e", "M", "L"};
-                for (String name : nextButton_names) {
-                    try {
-                        Field field = MixShortContainerFragment.getDeclaredField(name);
-                        if (field.getType().getName().equals("com.zhihu.android.base.widget.ZHFrameLayout")) {
-                            nextButton = field;
-                            break;
-                        }
-                    } catch (NoSuchFieldException ignore) {
-                    }
-                }
-                if (nextButton == null) {
-                    throw new NoSuchFieldException("nextButton");
-                }
-                nextButton.setAccessible(true);
-            }
-
-            try {
-                PopupMenuNextButton = classLoader.loadClass("com.zhihu.android.feature.short_container_feature.ui.widget.next.PopupMenuNextButton");
-            } catch (ClassNotFoundException ignored) {
-            }
+    private static Class<?> optional(ClassLoader loader, String name) {
+        try {
+            return loader.loadClass(name);
+        } catch (ClassNotFoundException | LinkageError ignored) {
+            return null;
         }
     }
 
     @Override
-    public void hook() throws Throwable {
-        if (Helper.prefs.getBoolean("switch_mainswitch", false) && Helper.prefs.getBoolean("switch_nextanswer", false)) {
-            XposedHelpers.findAndHookMethod(Helper.AnswerPagerFragment, "setupNextAnswerBtn", XC_MethodReplacement.returnConstant(null));
-            if (initView != null) {
-                XposedBridge.hookMethod(initView, new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        nextButton.set(param.thisObject, null);
-                    }
-                });
-            }
-            if (initLayout != null) {
-                XposedBridge.hookMethod(initLayout, new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        nextButton.set(param.thisObject, null);
-                    }
-                });
-            }
+    public void init(ClassLoader loader) {
+        if (!enabled())
+            return;
+        mainNextView = optional(loader, "com.zhihu.android.mix.widget.NextContentAnimationView");
+        shortNextView = optional(loader,
+                "com.zhihu.android.mixshortcontainer.function.next.NextContentAnimationView");
+        popupNextButton = optional(loader,
+                "com.zhihu.android.feature.short_container_feature.ui.widget.next.PopupMenuNextButton");
+    }
 
-            if (Helper.versionCode > 2614) {
-                XposedHelpers.findAndHookMethod(ViewGroup.class, "addView", View.class, ViewGroup.LayoutParams.class, new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) {
-                        if (NextContentAnimationView.isAssignableFrom(param.args[0].getClass()) || (NextContentAnimationView_short != null && NextContentAnimationView_short.isAssignableFrom(param.args[0].getClass())))
-                            ((View) param.args[0]).setVisibility(View.GONE);
-                    }
-                });
-
-                XposedHelpers.findAndHookMethod(View.class, "setVisibility", int.class, new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam param) {
-                        if (NextContentAnimationView.isAssignableFrom(param.thisObject.getClass()) || (NextContentAnimationView_short != null && NextContentAnimationView_short.isAssignableFrom(param.thisObject.getClass())))
-                            param.args[0] = View.GONE;
-                    }
-                });
+    private static void hideTarget(Class<?> clazz) {
+        if (clazz == null || !View.class.isAssignableFrom(clazz))
+            return;
+        XC_MethodHook hide = new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                if (enabled() && param.thisObject instanceof View) {
+                    ((View) param.thisObject).setVisibility(View.GONE);
+                }
             }
+        };
+        // Both target classes override onAttachedToWindow() in Zhihu 11.18.0.
+        // Lifecycle callbacks are much less frequent than global visibility operations.
+        try {
+            Method onAttach = clazz.getDeclaredMethod("onAttachedToWindow");
+            XposedBridge.hookMethod(onAttach, hide);
+        } catch (NoSuchMethodException ignored) {
+            XposedBridge.log("[Zhiliao] Target next-answer view has no onAttachedToWindow: "
+                    + clazz.getName());
+        }
 
-            if (PopupMenuNextButton != null) {
-                XposedBridge.hookAllConstructors(PopupMenuNextButton, new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) {
-                        View button = (View) param.thisObject;
-                        button.setScaleX(0);
-                        button.setScaleY(0);
-                    }
-                });
+        // Both versions implement init() and can show the button there.
+        try {
+            Method init = clazz.getDeclaredMethod("init");
+            if (init.getReturnType() == void.class)
+                XposedBridge.hookMethod(init, hide);
+        } catch (NoSuchMethodException ignored) {
+        }
+    }
+
+    @Override
+    public void hook() {
+        if (!enabled())
+            return;
+
+        if (Helper.AnswerPagerFragment != null) {
+            try {
+                XposedHelpers.findAndHookMethod(Helper.AnswerPagerFragment, "setupNextAnswerBtn",
+                        XC_MethodReplacement.returnConstant(null));
+            } catch (NoSuchMethodError ignored) {
+                XposedBridge.log("[Zhiliao] Optional pager next-answer setup unavailable");
             }
+        }
+
+        hideTarget(mainNextView);
+        if (shortNextView != mainNextView)
+            hideTarget(shortNextView);
+
+        if (popupNextButton != null && View.class.isAssignableFrom(popupNextButton)) {
+            XposedBridge.hookAllConstructors(popupNextButton, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (enabled()) {
+                        View view = (View) param.thisObject;
+                        view.setVisibility(View.GONE);
+                        view.setScaleX(0f);
+                        view.setScaleY(0f);
+                    }
+                }
+            });
         }
     }
 }
