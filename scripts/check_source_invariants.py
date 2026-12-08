@@ -86,6 +86,14 @@ def main():
     require("FeedRefreshPolicyTest.java" in
             {p.name for p in TESTS.glob("*.java")},
             "Manual-refresh exclusion regression tests retained")
+    require('"switch_feedad"' not in source("hooks/CustomFilter.java"),
+            "Default feed-ad toggle never nulls a JSON deserializer result")
+    require("Helper.versionCode >= 41605" in source("hooks/FeedTopHotBanner.java"),
+            "Modern homepage hot-banner parser null override remains quarantined")
+    require("head_zone.getDeclaringClass().isInstance(param.args[0])"
+            in source("hooks/HeadZoneBanner.java"),
+            "Hot feed callback mutation verifies actual result class")
+
     require("if (MoreVipData != null)" in source("hooks/VIPBanner.java"),
             "Missing VIP data class does not crash optional VIP suppression")
     require("optionalField" in source("hooks/SearchAd.java"),
