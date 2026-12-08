@@ -5,6 +5,7 @@ import android.view.View;
 import com.shatyuka.zhiliao.Helper;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XC_MethodReplacement;
@@ -71,14 +72,30 @@ public class NavRes implements IHook {
     @Override
     public void hook() throws Throwable {
         if (Helper.prefs.getBoolean("switch_mainswitch", false) && Helper.prefs.getBoolean("switch_navres", false)) {
-            XposedHelpers.findAndHookMethod(BottomNav, "b", XC_MethodReplacement.returnConstant(null));
-            if (FeedConfigManager != null) {
+            // b() was void in 11.16.0, but returns a navigation object in
+            // 11.18.0. Replacing the latter with null can break callers.
+            boolean safeLegacyNavHook = false;
+            if (BottomNav != null) {
+                try {
+                    Method candidate = BottomNav.getDeclaredMethod("b");
+                    if (candidate.getReturnType() == void.class) {
+                        XposedBridge.hookMethod(candidate, XC_MethodReplacement.returnConstant(null));
+                        safeLegacyNavHook = true;
+                    }
+                } catch (NoSuchMethodException ignored) {
+                }
+            }
+            if (safeLegacyNavHook && FeedConfigManager != null) {
                 XposedBridge.hookAllConstructors(FeedConfigManager, new XC_MethodHook() {
                     @Override
-                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                        param.args[3] = 0;
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        if (param.args.length > 3 && param.args[3] instanceof Long)
+                            param.args[3] = 0L;
                     }
                 });
+            } else if (!safeLegacyNavHook) {
+                XposedBridge.log("[Zhiliao] NavRes: unsafe or unknown host return type; "
+                        + "skipping navigation style hook rather than replacing a non-void value");
             }
         }
 
