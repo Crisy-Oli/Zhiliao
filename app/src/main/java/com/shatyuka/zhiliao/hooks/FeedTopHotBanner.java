@@ -26,6 +26,16 @@ public class FeedTopHotBanner implements IHook {
     public void hook() throws Throwable {
         if (deserializer == null)
             return;
+        // Newer Zhihu feeds share a parent deserializer. Returning null from
+        // its before-hook may violate the caller's response contract and leave
+        // the feed spinner running. Until a post-parse, list-level removal can
+        // be verified on device, fail open instead of corrupting pagination.
+        if (Helper.versionCode >= 41605) {
+            XposedBridge.log("[Zhiliao] FeedTopHotBanner: unsafe parser-level "
+                    + "null suppression disabled on modern feed; "
+                    + "keep refresh/pagination working");
+            return;
+        }
 
         // 11.16.0 inherits deserialize() from BaseObjectStdDeserializer;
         // hookAllMethods on the subclass silently hooked nothing.
