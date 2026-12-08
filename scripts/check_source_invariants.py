@@ -54,9 +54,9 @@ def main():
 
     # Every hot-path / cross-version fix needs at least a structural
     # regression gate until a real Android device test can verify behavior.
-    require("ListFilters.withoutType" in source("hooks/FeedAd.java")
+    require("FeedBatchFilter.withoutAdsSafely" in source("hooks/FeedAd.java")
             and "ListFilters.withoutType" in source("hooks/CommentAd.java"),
-            "Both ad-list paths use non-mutating shared filtering")
+            "Feed and comment ad filters preserve nonmutating semantics")
     require("StreamTransforms.hideSearchWords" in source("hooks/AnswerAd.java"),
             "Answer WebView responses use bounded byte-preserving transformation")
     require("MethodShapes.uniqueExact" in source("hooks/RedDot.java")
@@ -68,8 +68,24 @@ def main():
     require("modernEnterAction" in source("hooks/FullScreen.java")
             and "candidate.getReturnType() == void.class" in source("hooks/FullScreen.java"),
             "Full-screen suppression targets a void enter action")
-    require("findBooleanParameterMethod" in source("hooks/AutoRefresh.java"),
-            "Refresh candidates are resolved independently")
+    auto_refresh = source("hooks/AutoRefresh.java")
+    require("FeedRefreshPolicy.isVerifiedAutoScheduler" in auto_refresh,
+            "Only positively verified automatic scheduling can be intercepted")
+    for unsafe in ("postRefreshSucceed", "fetchFeed(", "returnTopOrRefresh",
+                   "returnTopAndRefresh", "ui2_refreshWithType", "param.args[0] = true"):
+        # Comments can mention the API names, but the implementation must not
+        # contain these as a method invocation or reflected target name.
+        require(not re.search(r'(?<![A-Za-z0-9_])(?:XposedHelpers|XposedBridge)'
+                              r'[^;]{0,150}' + re.escape(unsafe), auto_refresh),
+                "AutoRefresh does not hook manual pipeline: " + unsafe)
+    require("FeedList.isInstance(param.args[0])" in source("hooks/FeedAd.java"),
+            "Only actual FeedList responses are accessed by feed ad filter")
+    require("FeedBatchFilterTest.java" in
+            {p.name for p in TESTS.glob("*.java")},
+            "Pagination nonempty-page regression tests retained")
+    require("FeedRefreshPolicyTest.java" in
+            {p.name for p in TESTS.glob("*.java")},
+            "Manual-refresh exclusion regression tests retained")
     require("if (MoreVipData != null)" in source("hooks/VIPBanner.java"),
             "Missing VIP data class does not crash optional VIP suppression")
     require("optionalField" in source("hooks/SearchAd.java"),
@@ -87,6 +103,8 @@ def main():
         "HookBatchTest.java",
         "InitOnceGateTest.java",
         "StreamTransformsTest.java",
+        "FeedBatchFilterTest.java",
+        "FeedRefreshPolicyTest.java",
     ]
     require(all((TESTS / path).is_file() for path in required_tests),
             "Required regression/property suites remain present")
