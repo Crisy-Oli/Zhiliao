@@ -3,6 +3,7 @@ package com.shatyuka.zhiliao.hooks;
 import android.view.View;
 
 import com.shatyuka.zhiliao.Helper;
+import com.shatyuka.zhiliao.compat.MethodShapes;
 
 import java.lang.reflect.Method;
 
@@ -19,17 +20,9 @@ public class ShareAd implements IHook {
 
     @Override
     public void init(ClassLoader classLoader) throws Throwable {
-        Class<?> ShareFragment = classLoader.loadClass("com.zhihu.android.library.sharecore.fragment.ShareFragment");
-        if (ShareFragment != null) {
-            Method[] methods = ShareFragment.getDeclaredMethods();
-            for (Method method : methods) {
-                Class<?>[] types = method.getParameterTypes();
-                if (types.length == 1 && types[0] == View.class) {
-                    showShareAd = method;
-                    break;
-                }
-            }
-        }
+        Class<?> ShareFragment = classLoader.loadClass(
+                "com.zhihu.android.library.sharecore.fragment.ShareFragment");
+        showShareAd = MethodShapes.uniqueExact(ShareFragment, void.class, View.class);
         if (showShareAd == null)
             throw new NoSuchMethodException("com.zhihu.android.library.sharecore.fragment.ShareFragment.showShareAd()");
     }
