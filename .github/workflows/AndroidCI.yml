@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ master, 'dev/zhihu-hook-maintenance', 'dev/cross-version-11.18' ]
+    branches: [ master, 'dev/zhihu-hook-maintenance', 'dev/cross-version-11.18', 'hotfix/home-feed-refresh-11.18' ]
 
 # Keep only the newest build for each branch when compatibility patches arrive rapidly.
 concurrency:
