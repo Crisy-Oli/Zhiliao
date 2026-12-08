@@ -12,6 +12,19 @@
 These are three observable symptoms, not three proven independent runtime faults.
 They can all arise from interfering with the host's feed request/completion state machine.
 
+## Confirmed Zhihu 11.18.0 DEX findings
+
+Direct parsing of the user-supplied 11.18.0 (41812) APK establishes:
+
+- `FeedFragment.postRefreshSucceed(ZHObjectList): void` exists, and the old AutoRefresh Hook targets it.
+- `FeedFragment.refresh(boolean): void` exists, and the old Hook forcibly rewrote its argument.
+- There is **no** declared `FeedFragment.a(boolean, *)` method matching the old state-reset heuristic. Therefore `ui2_refreshWithType` remains null, no reset hook is installed, and after the first success callback for a fragment, the next callback is suppressed by `refreshSucceededByFragment.put(fragment, true)`. This is a **deterministic control-flow counterexample** when `switch_autorefresh` is enabled.
+- `BaseTabChildFragment.returnTopOrRefresh(boolean): int` exists and was also previously short-circuited.
+- `FeedAutoRefreshManager.E(long,int,gx1/l,rb0/m): void` exists but its name is obfuscated; the hotfix declines to guess that it is a safe auto-only scheduler.
+- The old `fetchFeed` hook searches classes under `com.zhihu.android.app.feed.ui2.feed.a.*`, which are absent in this APK. Therefore its null-nextUrl path is **confirmed dangerous in code but not evidenced as an active 11.18.0 hook**, and should not be presented as the specific runtime cause.
+
+The observed app freeze still needs the user's switch settings or a LSPosed trace for device-specific confirmation; the callback state-machine defect is established independently by static source+DEX analysis.
+
 ## Root-cause code audit (source-confirmed)
 
 ### P0-01: manual and first-page requests were canceled
@@ -23,8 +36,9 @@ String nextUrl = (String) Params_nextUrl.get(params);
 if (nextUrl == null) param.setResult(null);
 ```
 
-**Counterexample:** a first-page or pull-to-refresh request legitimately has no
-next-page URL. The old predicate treats that valid request as a cancellation.
+**Potential counterexample:** a first-page or pull-to-refresh request can legitimately have no
+next-page URL. The old predicate would treat that valid request as a cancellation if its
+obfuscated target were found; the target package was not found in the 11.18 APK.
 If the target API expects an Observable/Single/Future or a result consumed by
 the loading UI, returning null can keep the loader stranded or cause a downstream
 exception.
