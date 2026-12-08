@@ -4,6 +4,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 
 import com.shatyuka.zhiliao.Helper;
+import com.shatyuka.zhiliao.compat.MethodShapes;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -12,7 +13,6 @@ import java.io.InputStream;
 import java.io.SequenceInputStream;
 import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.List;
 
 import de.robv.android.xposed.XC_MethodHook;
@@ -34,17 +34,12 @@ public class AnswerAd implements IHook {
         shouldInterceptRequest = null;
         Helper.findClass(classLoader, AppView.getName() + "$",
                 (Class<?> ZhihuWebViewClient) -> {
-                    for (Method method : ZhihuWebViewClient.getDeclaredMethods()) {
-                        // The 11.16.0 client has both response-returning and boolean
-                        // methods with identical argument types. Only hook the former.
-                        if (method.getReturnType() == WebResourceResponse.class &&
-                                Arrays.equals(method.getParameterTypes(),
-                                        new Class<?>[]{Helper.IZhihuWebView, WebResourceRequest.class})) {
-                            shouldInterceptRequest = method;
-                            return true;
-                        }
-                    }
-                    return false;
+                    // Require an exact response return type and parameters;
+                    // an ambiguous shape is not safe to hook.
+                    shouldInterceptRequest = MethodShapes.uniqueExact(
+                            ZhihuWebViewClient, WebResourceResponse.class,
+                            Helper.IZhihuWebView, WebResourceRequest.class);
+                    return shouldInterceptRequest != null;
                 });
         if (shouldInterceptRequest == null)
             throw new NoSuchMethodException("com.zhihu.android.appview.AppView$ZhihuWebViewClient.shouldInterceptRequest(IZhihuWebView, WebResourceRequest)");
