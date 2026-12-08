@@ -66,7 +66,9 @@ public class FeedAd implements IHook {
                         return;
                     List<?> original = (List<?>) raw;
                     List<?> clean = withoutFeedAds(original);
-                    if (clean != original)
+                    // The container type may change in a future Zhihu APK.
+                    // Never assign an incompatible concrete collection type.
+                    if (clean != original && FeedList_data.getType().isInstance(clean))
                         FeedList_data.set(param.args[0], clean);
                 }
             }
