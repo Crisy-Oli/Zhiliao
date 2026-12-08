@@ -2,11 +2,15 @@ package com.shatyuka.zhiliao.hooks;
 
 import com.shatyuka.zhiliao.Helper;
 
+import java.lang.reflect.Method;
+
 import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 
 public class FullScreen implements IHook {
-    static Class<?> ClearScreenHelper_lambda;
+    private static Class<?> legacyEnterLambda;
+    private static Method modernEnterAction;
 
     @Override
     public String getName() {
@@ -15,37 +19,65 @@ public class FullScreen implements IHook {
 
     @Override
     public void init(ClassLoader classLoader) throws Throwable {
+        if (!Helper.prefs.getBoolean("switch_mainswitch", false)
+                || !Helper.prefs.getBoolean("switch_fullscreen", false))
+            return;
+
+        String pkg = "com.zhihu.android.feature.short_container_feature.ui.widget.toolbar.clearscreen.";
         try {
-            ClearScreenHelper_lambda = classLoader.loadClass("com.zhihu.android.feature.short_container_feature.ui.widget.toolbar.clearscreen.d$c");
+            legacyEnterLambda = classLoader.loadClass(pkg + "d$c");
+            return;
         } catch (ClassNotFoundException ignored) {
-            // Zhihu 11.16.0: c$c invokes the enter-clear-screen path c.d().
-            // Do not block c$d: it invokes c.e() and restores the UI.
-            try {
-                ClearScreenHelper_lambda = classLoader.loadClass(
-                        "com.zhihu.android.feature.short_container_feature.ui.widget.toolbar.clearscreen.c$c");
-            } catch (ClassNotFoundException ignoredNew) {
-            }
         }
+        try {
+            legacyEnterLambda = classLoader.loadClass(pkg + "c$c");
+            return;
+        } catch (ClassNotFoundException ignored) {
+        }
+
+        // 11.18.0: c.invoke() -> e.a(e) -> e.i(e) -> e.f().
+        // The paired exit path is d.invoke() -> e.b(e) -> e.j(e) -> e.g().
+        // Hook only the void enter action. Never suppress the exit action.
+        Class<?> controller = classLoader.loadClass(pkg + "e");
+        if (controller.isEnum())
+            return;
+        Method candidate = controller.getDeclaredMethod("f");
+        if (candidate.getReturnType() == void.class && candidate.getParameterCount() == 0) {
+            candidate.setAccessible(true);
+            modernEnterAction = candidate;
+        }
+    }
+
+    private static boolean enabled() {
+        return Helper.prefs != null
+                && Helper.prefs.getBoolean("switch_mainswitch", false)
+                && Helper.prefs.getBoolean("switch_fullscreen", false);
     }
 
     @Override
     public void hook() throws Throwable {
-        if (ClearScreenHelper_lambda != null) {
+        if (modernEnterAction != null) {
+            XposedBridge.hookMethod(modernEnterAction, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (enabled())
+                        param.setResult(null); // void return type
+                }
+            });
+        } else if (legacyEnterLambda != null) {
             XC_MethodHook preventEnter = new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
-                    if (Helper.prefs != null && Helper.prefs.getBoolean("switch_mainswitch", false)
-                            && Helper.prefs.getBoolean("switch_fullscreen", false)) {
+                    if (enabled())
                         param.setResult(null);
-                    }
                 }
             };
             try {
-                // The Kotlin lambda's a() is void; intercept it rather than
-                // returning null from invoke() which normally yields Unit.INSTANCE.
-                XposedHelpers.findAndHookMethod(ClearScreenHelper_lambda, "a", preventEnter);
+                XposedHelpers.findAndHookMethod(legacyEnterLambda, "a", preventEnter);
             } catch (NoSuchMethodError ignored) {
-                XposedHelpers.findAndHookMethod(ClearScreenHelper_lambda, "invoke", preventEnter);
+                // A Kotlin invoke() returns Unit, never force a null result here.
+                // Leave unknown return types alone rather than corrupting navigation.
+                XposedBridge.log("[Zhiliao] Clear-screen enter action not hookable safely");
             }
         }
     }
