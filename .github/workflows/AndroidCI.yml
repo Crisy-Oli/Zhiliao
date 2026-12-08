@@ -40,6 +40,8 @@ jobs:
             echo releaseStoreFile='${{ github.workspace }}/key.jks' >> gradle.properties
             echo ${{ secrets.KEY_STORE }} | base64 --decode > key.jks
           fi
+      - name: Validate host APK scanner source
+        run: python3 -m py_compile scripts/check_host_apk.py
       - name: Property and unit tests
         run: bash ./gradlew testDebugUnitTest
       - name: Build with Gradle
