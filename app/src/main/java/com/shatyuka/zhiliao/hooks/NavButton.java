@@ -46,17 +46,26 @@ public class NavButton implements IHook {
             throw new NoSuchMethodException("BottomNavMenuView.addMenuTab");
 
         Class<?> itemType = addMenuTab.getParameterTypes()[0];
-        // The ID getter is inherited from a parent menu-item interface in 11.16.0.
-        // getDeclaredMethods() misses it; getMethods() sees inherited methods.
-        for (Method method : itemType.getMethods()) {
-            if (method.getReturnType() == String.class
-                    && method.getParameterCount() == 0
-                    && (getItemId == null || method.getName().equals("a"))) {
-                getItemId = method;
+        // 11.18.0 has a stable getItemId() API on the new ly.c interface;
+        // 11.16.0 used a() in an inherited interface.
+        try {
+            getItemId = itemType.getMethod("getItemId");
+            if (getItemId.getReturnType() != String.class)
+                getItemId = null;
+        } catch (NoSuchMethodException ignored) {
+        }
+        if (getItemId == null) {
+            for (Method method : itemType.getMethods()) {
+                if (method.getReturnType() == String.class
+                        && method.getParameterCount() == 0) {
+                    if (getItemId != null && !getItemId.equals(method))
+                        throw new NoSuchMethodException("Ambiguous menu item ID getter");
+                    getItemId = method;
+                }
             }
         }
         if (getItemId == null)
-            throw new NoSuchMethodException("MenuItem.id");
+            throw new NoSuchMethodException("MenuItem.getItemId");
         tabView = tabClass.getField("view");
     }
 
