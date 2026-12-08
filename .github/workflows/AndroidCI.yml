@@ -23,6 +23,8 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: 17
+      - name: Reuse Gradle dependency downloads
+        uses: gradle/actions/setup-gradle@v4
       - name: Setup Ninja
         uses: seanmiddleditch/gha-setup-ninja@master
       - name: Retrieve version
@@ -48,7 +50,19 @@ jobs:
           python3 scripts/check_source_invariants.py
           python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
       - name: Property and unit tests
-        run: bash ./gradlew testDebugUnitTest
+        run: |
+          for attempt in 1 2 3; do
+            if bash ./gradlew testDebugUnitTest --max-workers=2 > gradle-test.log 2>&1; then
+              cat gradle-test.log
+              break
+            fi
+            cat gradle-test.log
+            if [ "$attempt" -eq 3 ] || ! grep -Eq 'Received status code (429|503)|Too Many Requests' gradle-test.log; then
+              exit 1
+            fi
+            echo "::warning::Gradle repository temporarily rate-limited; retry $attempt"
+            sleep $((attempt * 20))
+          done
       - name: Validate signing mode
         run: |
           if [ -f key.jks ]; then
@@ -57,7 +71,19 @@ jobs:
             echo "::warning::No repository signing key configured; Android debug signing key changes between fresh runners. Update-in-place is NOT guaranteed."
           fi
       - name: Build with Gradle
-        run: bash ./gradlew -PappVerName=${{ env.VERSION }} assembleRelease
+        run: |
+          for attempt in 1 2 3; do
+            if bash ./gradlew -PappVerName=${{ env.VERSION }} assembleRelease --max-workers=2 > gradle-build.log 2>&1; then
+              cat gradle-build.log
+              break
+            fi
+            cat gradle-build.log
+            if [ "$attempt" -eq 3 ] || ! grep -Eq 'Received status code (429|503)|Too Many Requests' gradle-build.log; then
+              exit 1
+            fi
+            echo "::warning::Gradle repository temporarily rate-limited; retry $attempt"
+            sleep $((attempt * 20))
+          done
       - name: Verify Xposed APK contents
         run: |
           APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f -print -quit)
