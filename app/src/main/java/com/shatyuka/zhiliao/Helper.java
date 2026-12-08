@@ -10,7 +10,10 @@ import android.content.pm.Signature;
 import android.content.res.AssetManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.webkit.WebView;
 import android.webkit.WebViewClient;
+
+import com.shatyuka.zhiliao.compat.CompatClassFinder;
 import android.widget.Toast;
 
 import java.io.File;
@@ -58,11 +61,13 @@ public class Helper {
     @SuppressWarnings("deprecation")
     static boolean init(ClassLoader classLoader) {
         try {
-            initSharedClasses(classLoader);
-
             prefs = context.getSharedPreferences("zhiliao_preferences", Context.MODE_PRIVATE);
-            packageInfo = context.getPackageManager().getPackageInfo("com.zhihu.android", 0);
+            packageInfo = context.getPackageManager().getPackageInfo(hookPackage, 0);
             versionCode = packageInfo.versionCode;
+
+            // Optional classes must never gate the whole module. Missing classes
+            // only disable the hooks that actually depend on them.
+            initSharedClasses(classLoader);
 
             regex_title = compileRegex(prefs.getString("edit_title", ""));
             regex_author = compileRegex(prefs.getString("edit_author", ""));
@@ -78,20 +83,57 @@ public class Helper {
         }
     }
 
-    public static void initSharedClasses(ClassLoader classLoader) throws Exception {
-        MorphAdHelper = classLoader.loadClass("com.zhihu.android.morph.ad.utils.MorphAdHelper");
-        AnswerPagerFragment = classLoader.loadClass("com.zhihu.android.answer.module.pager.AnswerPagerFragment");
-        try {
-            IZhihuWebView = classLoader.loadClass("com.zhihu.android.app.mercury.api.IZhihuWebView");
-        } catch (ClassNotFoundException ignore) {
-            IZhihuWebView = classLoader.loadClass("com.zhihu.android.app.search.ui.widget.SearchResultLayout").getDeclaredField("c").getType();
-        }
-        WebViewClientWrapper = findClass(classLoader, "com.zhihu.android.app.mercury.web.", 0, 2,
-                (Class<?> clazz) -> clazz.getSuperclass() == WebViewClient.class);
-        if (WebViewClientWrapper == null)
-            throw new ClassNotFoundException("com.zhihu.android.app.mercury.web.WebViewClientWrapper");
+    public static void initSharedClasses(ClassLoader classLoader) {
+        MorphAdHelper = findOptionalClass(classLoader,
+                "com.zhihu.android.morph.ad.utils.MorphAdHelper");
+        AnswerPagerFragment = findOptionalClass(classLoader,
+                "com.zhihu.android.answer.module.pager.AnswerPagerFragment");
 
-        DataUnique_type = classLoader.loadClass("com.zhihu.android.api.model.template.DataUnique").getField("type");
+        IZhihuWebView = findOptionalClass(classLoader,
+                "com.zhihu.android.app.mercury.api.IZhihuWebView");
+        if (IZhihuWebView == null) {
+            try {
+                IZhihuWebView = classLoader.loadClass(
+                        "com.zhihu.android.app.search.ui.widget.SearchResultLayout")
+                        .getDeclaredField("c").getType();
+            } catch (ReflectiveOperationException ignored) {
+                XposedBridge.log("[Zhiliao] Optional IZhihuWebView is unavailable");
+            }
+        }
+
+        // 11.16.0 uses mercury.web.ad; 11.18.0 uses mercury.web.b1.
+        // Previous discovery checked only 52 candidates, missing b1 at index 53.
+        // Stable method signatures and superclass constrain the match.
+        String prefix = "com.zhihu.android.app.mercury.web.";
+        WebViewClientWrapper = CompatClassFinder.find(classLoader, prefix,
+                new String[]{prefix + "b1", prefix + "ad"}, 260,
+                candidate -> candidate.getSuperclass() == WebViewClient.class
+                        && candidate.getMethod("onPageFinished", WebView.class, String.class) != null
+                        && candidate.getMethod("shouldOverrideUrlLoading",
+                                WebView.class, android.webkit.WebResourceRequest.class) != null);
+        if (WebViewClientWrapper == null)
+            XposedBridge.log("[Zhiliao] Optional WebViewClient wrapper not found; "
+                    + "other hooks will still load");
+
+        Class<?> dataUnique = findOptionalClass(classLoader,
+                "com.zhihu.android.api.model.template.DataUnique");
+        DataUnique_type = null;
+        if (dataUnique != null) {
+            try {
+                DataUnique_type = dataUnique.getField("type");
+            } catch (NoSuchFieldException ignored) {
+                XposedBridge.log("[Zhiliao] Optional DataUnique.type is unavailable");
+            }
+        }
+    }
+
+    private static Class<?> findOptionalClass(ClassLoader loader, String name) {
+        try {
+            return loader.loadClass(name);
+        } catch (ClassNotFoundException | NoClassDefFoundError ignored) {
+            XposedBridge.log("[Zhiliao] Optional class not found: " + name);
+            return null;
+        }
     }
 
     public static Pattern compileRegex(String regex) {
