@@ -4,6 +4,9 @@ import android.content.Context;
 
 import com.shatyuka.zhiliao.Helper;
 import com.shatyuka.zhiliao.compat.ListFilters;
+import com.shatyuka.zhiliao.compat.JacksonConverters;
+
+import java.lang.reflect.Method;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -85,19 +88,8 @@ public class CommentAd implements IHook {
 
         // The JSON converter can emit CommentList before it is passed to a view.
         // Hook only known converter implementations; no broad runtime class scans.
-        String[] converters = {
-                "com.zhihu.android.net.c.b",
-                "retrofit2.b.a.c",
-                "com.zhihu.android.net.b.b",
-                "retrofit2.p.a.c"
-        };
-        for (String className : converters) {
-            try {
-                Class<?> converter = Helper.context.getClassLoader().loadClass(className);
-                XposedHelpers.findAndHookMethod(converter, "convert", Object.class, strip);
-            } catch (ClassNotFoundException | NoSuchMethodError ignored) {
-                // Converter names differ across releases.
-            }
+        for (Method convert : JacksonConverters.find(Helper.context.getClassLoader())) {
+            XposedBridge.hookMethod(convert, strip);
         }
 
         // Additional fallback for lists populated later by a presenter or adapter.
