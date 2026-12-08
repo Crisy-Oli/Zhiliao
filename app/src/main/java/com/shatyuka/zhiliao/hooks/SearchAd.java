@@ -25,46 +25,38 @@ public class SearchAd implements IHook {
         return "去搜索广告";
     }
 
+    private static Field optionalField(ClassLoader loader, String owner, String field) {
+        try {
+            return loader.loadClass(owner).getField(field);
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return null;
+        }
+    }
+
     @Override
     public void init(ClassLoader classLoader) throws Throwable {
+        if (Helper.prefs != null &&
+                (!Helper.prefs.getBoolean("switch_mainswitch", false)
+                 || !Helper.prefs.getBoolean("switch_searchad", true)))
+            return;
+
         converts.clear();
         converts.addAll(JacksonConverters.find(classLoader));
-        if (converts.isEmpty()) {
-            throw new ClassNotFoundException("Jackson response converter (shape-based)");
-        }
+        if (converts.isEmpty())
+            throw new ClassNotFoundException("Jackson response converter");
 
-        try {
-            Class<?> SearchTopTabsItemList = classLoader.loadClass("com.zhihu.android.api.model.SearchTopTabsItemList");
-            SearchTopTabsItemList_commercialData = SearchTopTabsItemList.getField("commercialData");
-        } catch (ClassNotFoundException ignored) {
-        }
-
-        try {
-            Class<?> SearchRecommendQuery = classLoader.loadClass("com.zhihu.android.api.model.SearchRecommendQuery");
-            try {
-                SearchRecommendQuery_content = SearchRecommendQuery.getField("content");
-            } catch (NoSuchFieldException ignored) {
-            }
-            // Zhihu 11.16.0 stores sponsored search content here.
-            try {
-                SearchRecommendQuery_commercialData = SearchRecommendQuery.getField("commercialData");
-            } catch (NoSuchFieldException ignored) {
-            }
-            try {
-                SearchRecommendQuery_recommendQueries = SearchRecommendQuery.getField("recommendQueries");
-            } catch (NoSuchFieldException ignored) {
-            }
-        } catch (ClassNotFoundException ignored) {
-        }
-
-        Class<?> PresetWords = classLoader.loadClass("com.zhihu.android.api.model.PresetWords");
-        PresetWords_preset = PresetWords.getField("preset");
-
-        try {
-            Class<?> HotSearchBean = classLoader.loadClass("com.zhihu.android.api.model.HotSearchBean");
-            HotSearchBean_searchHotList = HotSearchBean.getField("searchHotList");
-        } catch (ClassNotFoundException | NoSuchFieldException ignored) {
-        }
+        SearchTopTabsItemList_commercialData = optionalField(classLoader,
+                "com.zhihu.android.api.model.SearchTopTabsItemList", "commercialData");
+        SearchRecommendQuery_content = optionalField(classLoader,
+                "com.zhihu.android.api.model.SearchRecommendQuery", "content");
+        SearchRecommendQuery_commercialData = optionalField(classLoader,
+                "com.zhihu.android.api.model.SearchRecommendQuery", "commercialData");
+        SearchRecommendQuery_recommendQueries = optionalField(classLoader,
+                "com.zhihu.android.api.model.SearchRecommendQuery", "recommendQueries");
+        PresetWords_preset = optionalField(classLoader,
+                "com.zhihu.android.api.model.PresetWords", "preset");
+        HotSearchBean_searchHotList = optionalField(classLoader,
+                "com.zhihu.android.api.model.HotSearchBean", "searchHotList");
     }
 
     @Override
@@ -82,7 +74,8 @@ public class SearchAd implements IHook {
                                 break;
                             }
                             case "com.zhihu.android.api.model.PresetWords": {
-                                PresetWords_preset.set(result, null);
+                                if (PresetWords_preset != null)
+                                    PresetWords_preset.set(result, null);
                                 break;
                             }
                             case "com.zhihu.android.api.model.SearchRecommendQuery": {
