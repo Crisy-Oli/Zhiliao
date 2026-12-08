@@ -3,6 +3,7 @@ package com.shatyuka.zhiliao.hooks;
 import android.view.View;
 
 import com.shatyuka.zhiliao.Helper;
+import com.shatyuka.zhiliao.compat.MethodShapes;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -33,15 +34,9 @@ public class NavButton implements IHook {
         Class<?> navView = classLoader.loadClass("com.zhihu.android.bottomnav.core.BottomNavMenuView");
         Class<?> tabClass = classLoader.loadClass("com.google.android.material.tabs.TabLayout$Tab");
 
-        // There are two methods taking the same menu-item interface in 11.16.0:
-        // one returns Tab, the other is a void UI-test helper. Select by return type.
-        for (Method method : navView.getDeclaredMethods()) {
-            Class<?>[] params = method.getParameterTypes();
-            if (method.getReturnType() == tabClass && params.length == 1) {
-                addMenuTab = method;
-                break;
-            }
-        }
+        // Find the only method that accepts one menu item and builds a Tab.
+        // Return no match rather than choosing a random obfuscated overload.
+        addMenuTab = MethodShapes.uniqueReturning(navView, tabClass, 1);
         if (addMenuTab == null)
             throw new NoSuchMethodException("BottomNavMenuView.addMenuTab");
 
