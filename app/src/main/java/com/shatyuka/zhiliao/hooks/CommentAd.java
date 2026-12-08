@@ -63,6 +63,8 @@ public class CommentAd implements IHook {
 
     @Override
     public void hook() throws Throwable {
+        if (!enabled())
+            return;
         // Retain compatibility with versions that still have the resolver.
         if (Helper.MorphAdHelper != null) try {
             XposedHelpers.findAndHookMethod(Helper.MorphAdHelper, "resolveCommentAdParam",
