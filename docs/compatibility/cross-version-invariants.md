@@ -117,3 +117,24 @@ override regression safety.
 - Update the DEX snapshot and re-run the properties for each new host APK.
 
 No automatic module update guarantee is implied by these tests.
+
+### Feed list traversal and retention
+
+For a stable, correctly implemented input List and an exclusion type, before
+the first match the untouched input prefix is entirely retained. At the first
+match the algorithm copies precisely that prefix. Thereafter its builder
+equals the retained subsequence of the processed prefix: a matching item
+leaves it unchanged, and any other item is appended once by reference.
+Induction yields order, reference identity, no input mutation and idempotence.
+No match returns the original list object. FeedBatchFilter also returns the
+original if filtering alone would turn a nonempty host page into an empty one.
+Those guarantees do not cover concurrent mutation or unusual iterator contracts.
+
+The former indexed loop is a counterexample to linear traversal:
+a sequential LinkedList of n items needs sum(min(i, n-1-i)) link traversals
+for indexed reads alone. The two iterator passes above visit at most 2n
+items, using O(n) time on standard sequential and random-access JDK lists.
+The old loop fails the sequential-list regression immediately. Property tests
+now check order, identity, input integrity and idempotence on both list kinds.
+The benchmark for this change is an isolated JVM data-structure comparison,
+not an Android launch, frame time, or energy measurement.

@@ -1,6 +1,7 @@
 package com.shatyuka.zhiliao.compat;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 /**
@@ -15,14 +16,19 @@ public final class ListFilters {
             return original;
 
         ArrayList<Object> filtered = null;
-        for (int i = 0; i < original.size(); i++) {
-            Object item = original.get(i);
+        int i = 0;
+        for (Object item : original) {
             if (excluded.isInstance(item)) {
-                if (filtered == null)
-                    filtered = new ArrayList<>(original.subList(0, i));
+                if (filtered == null) {
+                    filtered = new ArrayList<>();
+                    Iterator<?> prefix = original.iterator();
+                    for (int j = 0; j < i; j++)
+                        filtered.add(prefix.next());
+                }
             } else if (filtered != null) {
                 filtered.add(item);
             }
+            i++;
         }
         return filtered == null ? original : filtered;
     }

@@ -5,6 +5,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
 
@@ -62,14 +63,35 @@ public class ListFiltersTest {
                     expected.add(value);
             }
             List<Object> snapshot = new ArrayList<>(input);
-            List<?> output = ListFilters.withoutType(
-                    Collections.unmodifiableList(input), Advertisement.class);
-            assertEquals(expected, output);
-            assertEquals(snapshot, input);
-            assertEquals(!hasAd, output == input
-                    || (!hasAd && output.size() == input.size()));
-            if (hasAd)
-                assertFalse(output == input);
+            for (List<Object> candidate : Arrays.asList(input, new LinkedList<>(input))) {
+                List<Object> view = Collections.unmodifiableList(candidate);
+                List<?> output = ListFilters.withoutType(view, Advertisement.class);
+                assertEquals(expected, output);
+                assertEquals(snapshot, candidate);
+                assertEquals(!hasAd, output == view);
+                assertSame(output, ListFilters.withoutType(output, Advertisement.class));
+            }
         }
+    }
+    @Test
+    public void sequentialListNeverUsesAnIndexedRead() {
+        LinkedList<Object> sequential = new LinkedList<Object>() {
+            @Override public Object get(int index) {
+                throw new AssertionError("indexed traversal is quadratic on sequential lists");
+            }
+        };
+        Object first = new Organic(1);
+        Object last = new Organic(2);
+        for (int i = 0; i < 4096; i++) sequential.add(first);
+        assertSame(sequential, ListFilters.withoutType(sequential, Advertisement.class));
+        sequential.add(new SponsoredChild());
+        sequential.add(null);
+        sequential.add(last);
+        List<?> result = ListFilters.withoutType(sequential, Advertisement.class);
+        assertEquals(4098, result.size());
+        assertSame(first, result.get(4095));
+        assertNull(result.get(4096));
+        assertSame(last, result.get(4097));
+        assertEquals(4099, sequential.size());
     }
 }

@@ -15,8 +15,7 @@ public final class FeedBatchFilter {
 
     public static List<?> withoutAdsSafely(List<?> original, Class<?> adType) {
         List<?> filtered = ListFilters.withoutType(original, adType);
-        if (original != null && !original.isEmpty()
-                && filtered != null && filtered.isEmpty())
+        if (filtered != original && filtered.isEmpty())
             return original;
         return filtered;
     }
