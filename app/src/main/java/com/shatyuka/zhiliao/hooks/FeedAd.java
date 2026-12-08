@@ -20,6 +20,7 @@ public class FeedAd implements IHook {
     static Class<?> Ad;
 
     static Field FeedList_data;
+    static Class<?> FeedList;
 
     @Override
     public String getName() {
@@ -41,11 +42,17 @@ public class FeedAd implements IHook {
             Ad = classLoader.loadClass("com.zhihu.android.adbase.model.Ad");
         }
 
-        FeedList_data = classLoader.loadClass("com.zhihu.android.api.model.FeedList").getField("data");
+        FeedList = classLoader.loadClass("com.zhihu.android.api.model.FeedList");
+        FeedList_data = FeedList.getField("data");
     }
 
     private static List<?> withoutFeedAds(List<?> original) {
-        return ListFilters.withoutType(original, FeedAdvert);
+        // Never turn a nonempty batch into an empty batch at a pagination/
+        // refresh boundary: certain versions treat the resulting empty batch
+        // as "no more data" even when an opaque cursor still has more pages.
+        List<?> filtered = ListFilters.withoutType(original, FeedAdvert);
+        return original != null && !original.isEmpty()
+                && filtered != null && filtered.isEmpty() ? original : filtered;
     }
 
     @Override
@@ -54,7 +61,10 @@ public class FeedAd implements IHook {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
                 if (Helper.prefs.getBoolean("switch_mainswitch", false) && Helper.prefs.getBoolean("switch_feedad", true)) {
-                    if (param.args[0] == null)
+                    // BasePagingFragment is also used for comments, answers and
+                    // other response types; only access FeedList.data on FeedList.
+                    if (param.args.length == 0 || param.args[0] == null
+                            || !FeedList.isInstance(param.args[0]))
                         return;
                     Object raw = FeedList_data.get(param.args[0]);
                     if (!(raw instanceof List))
@@ -70,7 +80,7 @@ public class FeedAd implements IHook {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
                 if (Helper.prefs.getBoolean("switch_mainswitch", false) && Helper.prefs.getBoolean("switch_feedad", true)) {
-                    if (param.args[1] == null)
+                    if (param.args.length < 2 || param.args[1] == null)
                         return;
                     if (!(param.args[1] instanceof List))
                         return;
@@ -83,7 +93,7 @@ public class FeedAd implements IHook {
         });
         // Zhihu 11.16.0 routes feed placements through these newer resolvers.
         // Keep the legacy resolver below as a fallback for older versions.
-        try {
+        if (Helper.MorphAdHelper != null) try {
             XposedHelpers.findAndHookMethod(Helper.MorphAdHelper, "resolveCommonAdParam",
                     Context.class, FeedAdvert, boolean.class, boolean.class, new XC_MethodHook() {
                         @Override
@@ -97,7 +107,7 @@ public class FeedAd implements IHook {
         } catch (NoSuchMethodError ignored) {
             // Older Zhihu releases do not have this resolver.
         }
-        try {
+        if (Helper.MorphAdHelper != null) try {
             XposedHelpers.findAndHookMethod(Helper.MorphAdHelper, "resolveHotAdParam",
                     Context.class, FeedAdvert, int.class, new XC_MethodHook() {
                         @Override
@@ -112,7 +122,7 @@ public class FeedAd implements IHook {
             // Legacy releases have different hot-ad routing.
         }
 
-        try {
+        if (Helper.MorphAdHelper != null) try {
             XposedHelpers.findAndHookMethod(Helper.MorphAdHelper, "resolve", Context.class, FeedAdvert, boolean.class, Boolean.class, new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
@@ -123,7 +133,7 @@ public class FeedAd implements IHook {
             });
         } catch (NoSuchMethodError ignore) {
         }
-        try {
+        if (Helper.MorphAdHelper != null) try {
             XposedHelpers.findAndHookMethod(Helper.MorphAdHelper, "resolve", Context.class, ListAd, Boolean.class, new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
