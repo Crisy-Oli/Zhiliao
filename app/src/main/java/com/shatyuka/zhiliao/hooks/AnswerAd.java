@@ -5,13 +5,9 @@ import android.webkit.WebResourceResponse;
 
 import com.shatyuka.zhiliao.Helper;
 import com.shatyuka.zhiliao.compat.MethodShapes;
+import com.shatyuka.zhiliao.compat.StreamTransforms;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.SequenceInputStream;
-import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Method;
 import java.util.List;
 
@@ -92,31 +88,12 @@ public class AnswerAd implements IHook {
                         WebResourceResponse response = (WebResourceResponse) param.getResult();
                         if (response == null || response.getData() == null)
                             return;
-                        try {
-                            InputStream stream = response.getData();
-                            ByteArrayOutputStream buffer = new ByteArrayOutputStream(8192);
-                            byte[] chunk = new byte[8192];
-                            int length;
-                            final int maxBytes = 4 * 1024 * 1024;
-                            while ((length = stream.read(chunk)) != -1) {
-                                buffer.write(chunk, 0, length);
-                                if (buffer.size() > maxBytes) {
-                                    // Large responses are left untouched. Replay the
-                                    // consumed prefix before the original stream.
-                                    response.setData(new SequenceInputStream(
-                                            new ByteArrayInputStream(buffer.toByteArray()), stream));
-                                    return;
-                                }
-                            }
-                            byte[] original = buffer.toByteArray();
-                            String content = new String(original, StandardCharsets.UTF_8);
-                            String updated = content.replace("\"searchWords\"", "\"searchWords_bak\"")
-                                    .replace("\"search_words\"", "\"search_words_bak\"");
-                            response.setData(new ByteArrayInputStream(
-                                    content.equals(updated) ? original : updated.getBytes(StandardCharsets.UTF_8)));
-                            param.setResult(response);
-                        } catch (IOException ignored) {
-                        }
+                        if (response.getEncoding() != null &&
+                                !response.getEncoding().equalsIgnoreCase("UTF-8"))
+                            return;
+                        response.setData(StreamTransforms.hideSearchWords(
+                                response.getData(), StreamTransforms.MAX_REWRITE_BYTES));
+                        param.setResult(response);
                     }
                 }
             }
