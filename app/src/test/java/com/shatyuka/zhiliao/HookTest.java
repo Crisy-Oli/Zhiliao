@@ -30,6 +30,8 @@ import com.shatyuka.zhiliao.hooks.VIPBanner;
 import com.shatyuka.zhiliao.hooks.ZhihuPreference;
 
 import org.junit.Test;
+import org.junit.BeforeClass;
+import org.junit.Assume;
 
 import java.io.File;
 import java.lang.reflect.Field;
@@ -40,6 +42,15 @@ import java.net.URLClassLoader;
 import java.util.LinkedList;
 
 public class HookTest {
+    @BeforeClass
+    public static void requireHostAndroidRuntime() {
+        // These legacy host-JAR tests load Android app methods and cannot run
+        // on the mockable android.jar JVM used by Gradle unit tests.
+        // Do NOT count these as verified when executing unit tests in CI.
+        Assume.assumeTrue("Requires Android runtime plus host JAR fixtures",
+                Boolean.getBoolean("zhiliao.runLegacyHostJarTests"));
+    }
+
     static class PackageInfo {
         String name;
         int versionCode;
