@@ -118,7 +118,6 @@ public class CustomFilter implements IHook {
                 boolean checkCards = Helper.prefs.getBoolean("switch_video", false)
                         || Helper.prefs.getBoolean("switch_removearticle", false)
                         || Helper.prefs.getBoolean("switch_pin", false)
-                        || Helper.prefs.getBoolean("switch_feedad", true)
                         || Helper.regex_title != null || Helper.regex_author != null
                         || Helper.regex_content != null;
                 boolean checkMarket = Helper.prefs.getBoolean("switch_marketcard", false);
@@ -126,12 +125,10 @@ public class CustomFilter implements IHook {
                     return;
                 // Common case: only the default sponsored-card filter is enabled.
                 // Avoid reading titles, authors and nested content unnecessarily.
-                boolean typeOnly = checkCards
-                        && !Helper.prefs.getBoolean("switch_video", false)
-                        && !Helper.prefs.getBoolean("switch_removearticle", false)
-                        && !Helper.prefs.getBoolean("switch_pin", false)
-                        && Helper.regex_title == null && Helper.regex_author == null
-                        && Helper.regex_content == null;
+                // Default feed-ad removal is handled at the list boundary.
+                // Do not turn a JSON deserializer's result into null merely
+                // because the default switch_feedad setting is enabled.
+                boolean typeOnly = false;
 
                 Object result = param.getResult();
                 if (result == null)
@@ -233,10 +230,6 @@ public class CustomFilter implements IHook {
         if (Helper.prefs.getBoolean("switch_pin", false) && "pin".equals(type)) {
             return true;
         }
-        if (Helper.prefs.getBoolean("switch_feedad", true) && "SvipActivity".equals(type)) {
-            return true;
-        }
-
         if (Helper.regex_title != null && title != null && Helper.regex_title.matcher(title).find()) {
             return true;
         }
