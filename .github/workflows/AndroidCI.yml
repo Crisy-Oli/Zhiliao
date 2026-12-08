@@ -31,7 +31,9 @@ jobs:
           APP_VER_NAME=$(grep '^appVerName=' gradle.properties | cut -d'=' -f2)
           echo VERSION=${APP_VER_NAME}_${COMMIT_HASH} >> $GITHUB_ENV
       - name: Write key
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        # Maintained branches must use the SAME private signing key across updates.
+        # Keys are read from repository secrets; never commit a signing key.
+        if: github.event_name != 'pull_request'
         run: |
           if [ ! -z "${{ secrets.KEY_STORE }}" ]; then
             echo releaseStorePassword='${{ secrets.KEY_STORE_PASSWORD }}' >> gradle.properties
@@ -49,6 +51,13 @@ jobs:
         run: python3 -m py_compile scripts/check_host_apk.py
       - name: Property and unit tests
         run: bash ./gradlew testDebugUnitTest
+      - name: Validate signing mode
+        run: |
+          if [ -f key.jks ]; then
+            echo "Stable release signing key supplied via secrets"
+          else
+            echo "::warning::No repository signing key configured; Android debug signing key changes between fresh runners. Update-in-place is NOT guaranteed."
+          fi
       - name: Build with Gradle
         run: bash ./gradlew -PappVerName=${{ env.VERSION }} assembleRelease
       - name: Verify Xposed APK contents
