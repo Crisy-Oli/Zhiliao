@@ -4,11 +4,22 @@ set -Eeuo pipefail
 export LC_ALL=C
 lab="${LAB_DIR:-./android-smoke}"
 mkdir -p "$lab"
-host="$lab/zhihu-41812.apk"
+build="${LAB_HOST_BUILD:-41812}"
+case "$build" in
+  41812)
+    version_pattern='11[.]18[.]0'
+    url='https://pkg2.zhimg.com/zhihu-dispatch/futureve-app-market(zhihuwap64)-release-11.18.0(41812)-arm64-v8a-bangcle.apk'
+    hash='1fa30844d3e4cfb3c216e7c3f8996747ba4236bf53423dcfde0446985a50273d'
+    ;;
+  41910)
+    version_pattern='11[.]19[.]0'
+    url='https://pkg2.zhimg.com/zhihu-dispatch/futureve-app-market(zhihuwap64)-release-11.19.0(41910)-arm64-v8a-bangcle.apk'
+    hash='482e49b7bdeb62cc41c09fa0e0ff2e902869a57b5b7322ddb719ca91e0d3a6d8'
+    ;;
+  *) echo 'Unsupported stock fixture' >&2; exit 2 ;;
+esac
+host="$lab/zhihu-$build.apk"
 receipt="$lab/install.txt"
-# Pinned official CDN asset; the public /client/download route moves with releases.
-url='https://pkg2.zhimg.com/zhihu-dispatch/futureve-app-market(zhihuwap64)-release-11.18.0(41812)-arm64-v8a-bangcle.apk'
-hash='1fa30844d3e4cfb3c216e7c3f8996747ba4236bf53423dcfde0446985a50273d'
 if ! [[ -f "$host" ]]; then
   curl -fLsS --proto '=https' --retry 2 --max-time 180 -o "$host.part" "$url"
   printf '%s  %s\n' "$hash" "$host.part" | sha256sum -c
@@ -26,8 +37,9 @@ date -u '+%FT%TZ' > "$receipt"
 timeout 160 adb -s "$ANDROID_SERIAL" install --no-streaming -r "$host" | tee -a "$receipt"
 grep -q '^Success' "$receipt"
 adb -s "$ANDROID_SERIAL" shell dumpsys package "$host_p" > "$lab/package.txt"
-grep -qE '(^|[[:space:]])versionCode=41812[[:space:]]' "$lab/package.txt"
-grep -qE '^[[:space:]]*versionName=11[.]18[.]0[[:space:]]*$' "$lab/package.txt"
+grep -qE "(^|[[:space:]])versionCode=${build}[[:space:]]" "$lab/package.txt"
+grep -qE "^[[:space:]]*versionName=${version_pattern}[[:space:]]*$" "$lab/package.txt"
+printf 'HOST_VERSION_VERIFIED %s\n' "$build"
 adb -s "$ANDROID_SERIAL" shell am force-stop "$host_p"
 component=$(adb -s "$ANDROID_SERIAL" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$host_p" | tr -d '\r' | tail -1)
 printf 'Resolved launcher: %s\n' "$component"

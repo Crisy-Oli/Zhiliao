@@ -4,7 +4,7 @@ on:
     branches: [lab/zhiliao-kvm-verification]
   workflow_dispatch:
 concurrency:
-  group: zhiliao-magisk30-${{ github.ref }}
+  group: zhiliao-41910-baseline-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -12,6 +12,8 @@ jobs:
   android-preflight:
     runs-on: ubuntu-latest
     timeout-minutes: 32
+    env:
+      LAB_HOST_BUILD: '41910'
     steps:
       - name: Check out the upstream-based test branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -29,7 +31,7 @@ jobs:
           sudo chmod a+rw /dev/kvm
           ls -l /dev/kvm
           python3 -c 'import os,fcntl; fd=os.open("/dev/kvm", os.O_RDWR); rev=fcntl.ioctl(fd,0xAE00,0); print("KVM API revision:",rev); assert rev==12'
-      - name: Boot Android 15 and attest Zhihu and the compatible LSPosed framework
+      - name: Establish the stock 41910 baseline on Android 15 and rooted Android 15
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35

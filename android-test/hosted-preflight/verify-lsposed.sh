@@ -83,6 +83,10 @@ adb shell dumpsys activity activities | grep -Ei '(resumedactivity|mFocusedApp).
 adb shell pidof com.zhihu.android
 echo ROOTED_STOCK_APP_RESUMED
 bash android-test/hosted-preflight/inspect-home.sh scope_off || echo "HOME_SCOPE_OFF_BLOCKED status=$?"
+if [[ "${LAB_HOST_BUILD:-41812}" != 41812 ]]; then
+  echo "STOCK_BASELINE_ONLY build=${LAB_HOST_BUILD} (module compatibility not certified)"
+  exit 0
+fi
 bash android-test/hosted-preflight/build-test-module.sh
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm path com.shatyuka.zhiliao
