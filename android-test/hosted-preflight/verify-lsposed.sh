@@ -4,6 +4,8 @@ set -Eeuo pipefail
 export LC_ALL=C
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 [[ "${ANDROID_SERIAL:-}" =~ ^emulator-[0-9]+$ ]]
+# shellcheck source=wait-root-shell.sh
+source "$(dirname "$0")/wait-root-shell.sh"
 lab="$RUNNER_TEMP/zhiliao-lsp"
 mkdir -p "$lab/Apps"
 fetch() {
@@ -59,8 +61,7 @@ wait_boot() {
   done
 }
 wait_boot
-adb root
-adb wait-for-device
+wait_root_shell
 adb shell 'id; ls -la /debug_ramdisk /sbin /data/adb 2>/dev/null' || true
 timeout 35 adb shell 'id; magisk -v'
 adb push "$payload" /data/local/tmp/lab-magisk-payload
@@ -77,8 +78,7 @@ adb shell 'magisk --install-module /data/local/tmp/lab-lsposed.zip'
 adb reboot
 sleep 15
 wait_boot
-adb root
-adb wait-for-device
+wait_root_shell
 adb shell 'magisk -v; cat /data/adb/modules/zygisk_lsposed/module.prop'
 adb logcat -d -s LSPosed LSPosed-Bridge Zygisk | tail -160
 adb shell 'pidof lspd || pidof lsposed || ps -A -o PID,ARGS | grep -E "[o]rg[.]lsposed[.]lspd[.]Main|[l]spd"'
