@@ -17,6 +17,8 @@ if [[ "${1:-}" = --checksum-only ]]; then exit; fi
 : "${ANDROID_SERIAL:?Provide a dedicated test ADB serial}"
 adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abilist | tee "$lab/abi.txt"
 grep -q 'arm64-v8a' "$lab/abi.txt"
+adb shell getprop ro.build.version.release
+adb shell getprop ro.dalvik.vm.native.bridge
 host_p='com.zhihu.android'
 date -u '+%FT%TZ' > "$receipt"
 timeout 160 adb -s "$ANDROID_SERIAL" install --no-streaming -r "$host" | tee -a "$receipt"
@@ -28,7 +30,7 @@ adb -s "$ANDROID_SERIAL" shell am force-stop "$host_p"
 component=$(adb -s "$ANDROID_SERIAL" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$host_p" | tr -d '\r' | tail -1)
 printf 'Resolved launcher: %s\n' "$component"
 if [[ "$component" == "$host_p/"* ]]; then timeout 35 adb -s "$ANDROID_SERIAL" shell am start -W -n "$component" || true; fi
-sleep 25
+sleep 18
 adb -s "$ANDROID_SERIAL" shell dumpsys activity activities > "$lab/activities.txt"
 adb -s "$ANDROID_SERIAL" exec-out screencap -p > "$lab/baseline.png"
 adb -s "$ANDROID_SERIAL" logcat -d -s AndroidRuntime LSPosed LSPosed-Bridge > "$lab/runtime.txt"
@@ -39,4 +41,10 @@ adb -s "$ANDROID_SERIAL" logcat -d -s ActivityTaskManager ActivityManager Androi
 grep -Ei '(resumedactivity|mFocusedApp).*com[.]zhihu[.]android' "$lab/activities.txt" || true
 grep -Ei 'FATAL EXCEPTION|Process: com[.]zhihu[.]android|UnsatisfiedLinkError|Fatal signal' "$lab/runtime.txt" | tail -30 || true
 adb -s "$ANDROID_SERIAL" shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tail -12 || true
-printf '%s\n' 'HOST_APK_INSTALLED_AND_LAUNCH_ATTEMPTED'
+adb -s "$ANDROID_SERIAL" logcat -d -b crash | grep -Ei 'Cmdline: com[.]zhihu[.]android|backtrace:|#[0-9]+ pc .*([.]so|com[.]zhihu[.]android)|signal 11' | tail -75 || true
+if grep -Ei '(resumedactivity|mFocusedApp).*com[.]zhihu[.]android' "$lab/activities.txt" && adb -s "$ANDROID_SERIAL" shell pidof "$host_p"; then
+  echo STOCK_APP_RESUMED
+else
+  echo STOCK_APP_DID_NOT_REMAIN_IN_FOREGROUND
+  exit 12
+fi

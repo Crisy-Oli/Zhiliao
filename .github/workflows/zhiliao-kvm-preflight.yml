@@ -11,7 +11,11 @@ permissions:
 jobs:
   android-preflight:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 32, 35]
     steps:
       - name: Check out the upstream-based test branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -27,10 +31,10 @@ jobs:
           sudo chmod a+rw /dev/kvm
           ls -l /dev/kvm
           python3 -c 'import os,fcntl; fd=os.open("/dev/kvm", os.O_RDWR); rev=fcntl.ioctl(fd,0xAE00,0); print("KVM API revision:",rev); assert rev==12'
-      - name: Boot official Android 14 and attest Zhihu baseline
+      - name: Boot Android and check for stock Zhihu native startup crashes
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-linux-hw-accel: false
@@ -39,4 +43,4 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: |
             bash android-test/hosted-preflight/verify-host.sh
-            bash android-test/hosted-preflight/verify-lsposed.sh
+
