@@ -88,13 +88,23 @@ grep -F "$pkg" "$RUNNER_TEMP/zhiliao-injection.log" || true
 grep -F "ZHILIAO_LAB_ATTACHED versionCode=${LAB_HOST_BUILD:-41812}" "$RUNNER_TEMP/zhiliao-injection.log"
 echo 'MODULE_CALLBACK_VERIFIED (not yet feed gestures)'
 
-bash android-test/hosted-preflight/inspect-home.sh module_on || echo "HOME_MODULE_ON_BLOCKED status=$?"
+settings_ok=true
+if [[ "${LAB_TEST_PLAN:-home_search}" == settings_binding ]]; then
+  if grep -F 'ZHILIAO_LAB_SETTINGS_HOOK_REGISTERED' "$RUNNER_TEMP/zhiliao-injection.log"; then
+    echo 'SETTINGS_BINDING_REGISTERED_ON_HOST_NOT_UI_TESTED'
+  else
+    settings_ok=false
+    echo 'SETTINGS_BINDING_NOT_REGISTERED'
+  fi
+else
+  bash android-test/hosted-preflight/inspect-home.sh module_on || echo "HOME_MODULE_ON_BLOCKED status=$?"
 
-# Fixed tags, no item contents, credentials or network traffic.
-trace="$RUNNER_TEMP/zhiliao-module-on-trace.log"
-adb logcat -d -v monotonic -s ZhLabFeed:I ZhLabGesture:I '*:S' > "$trace"
-tail -120 "$trace"
-python3 android-test/hosted-preflight/trace_evidence.py "$trace"
+  # Fixed tags, no item contents, credentials or network traffic.
+  trace="$RUNNER_TEMP/zhiliao-module-on-trace.log"
+  adb logcat -d -v monotonic -s ZhLabFeed:I ZhLabGesture:I '*:S' > "$trace"
+  tail -120 "$trace"
+  python3 android-test/hosted-preflight/trace_evidence.py "$trace"
+fi
 
 # Restore scope OFF without clearing Zhihu's data, then do the same warm-start check.
 # This control shares the same onboarding state and Android reboot as module_on.
@@ -126,4 +136,12 @@ if adb logcat -d -s LSPosed LSPosed-Bridge | grep -F "ZHILIAO_LAB_ATTACHED versi
   exit 23
 fi
 echo 'WARM_STOCK_SCOPE_OFF_VERIFIED'
-bash android-test/hosted-preflight/inspect-home.sh scope_off_after || echo "HOME_SCOPE_OFF_AFTER_BLOCKED status=$?"
+if [[ "${LAB_TEST_PLAN:-home_search}" == home_search ]]; then
+  bash android-test/hosted-preflight/inspect-home.sh scope_off_after || echo "HOME_SCOPE_OFF_AFTER_BLOCKED status=$?"
+else
+  if adb logcat -d -s LSPosed LSPosed-Bridge | grep -F 'ZHILIAO_LAB_SETTINGS_HOOK_REGISTERED'; then
+    echo 'WARM_STOCK_CONTROL_TAINTED_BY_SETTINGS_HOOK'
+    exit 23
+  fi
+  [[ "$settings_ok" == true ]]
+fi

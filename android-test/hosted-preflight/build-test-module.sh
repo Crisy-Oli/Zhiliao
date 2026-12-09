@@ -11,6 +11,10 @@ git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init
 sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "arm64-v8a", "x86_64"/' app/build.gradle
 grep -Fq 'abiFilters "arm64-v8a", "x86_64"' app/build.gradle
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+if [[ "${LAB_HOST_BUILD:-41812}" == 41910 ]]; then
+  python3 android-test/hosted-preflight/verify-settings-dex.py \
+    "${LAB_DIR:-./android-smoke}/zhihu-41910.apk" "$ANDROID_HOME/build-tools/35.0.0/dexdump"
+fi
 # Add diagnostics only to this hosted test build; do not package it in ordinary builds.
 install -m 0644 android-test/hosted-preflight/LabFeedObserver.java app/src/main/java/com/shatyuka/zhiliao/LabFeedObserver.java
 python3 - <<'PY'
@@ -20,6 +24,12 @@ s=p.read_text()
 anchor='Hooks.init(lpparam.classLoader);'
 assert s.count(anchor)==1
 p.write_text(s.replace(anchor, anchor+'\n                            LabFeedObserver.install(lpparam.classLoader, Helper.versionCode);'))
+p=Path('app/src/main/java/com/shatyuka/zhiliao/Hooks.java')
+s=p.read_text()
+anchor='                hook.hook();'
+assert s.count(anchor)==1
+log='\n                if (hook instanceof ZhihuPreference) XposedBridge.log("ZHILIAO_LAB_SETTINGS_HOOK_REGISTERED");'
+p.write_text(s.replace(anchor, anchor+log))
 PY
 bash ./gradlew --no-daemon --no-configuration-cache --console=plain :app:testDebugUnitTest :app:assembleDebug
 test -s app/build/outputs/apk/debug/app-debug.apk

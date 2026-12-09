@@ -137,7 +137,16 @@ public class ZhihuPreference implements IHook {
         ListPreference = classLoader.loadClass("androidx.preference.ListPreference");
         TooltipCompat = classLoader.loadClass("androidx.appcompat.widget.TooltipCompat");
 
-        try {
+        if (Helper.versionCode == 41910) {
+            findPreference = SettingsFragment.getMethod("Q3", CharSequence.class);
+            setSummary = Preference.getMethod("V0", CharSequence.class);
+            setIcon = Preference.getMethod("G0", Drawable.class);
+            setVisible = Preference.getMethod("Z0", boolean.class);
+            getKey = Preference.getMethod("n");
+            setChecked = SwitchPreference.getMethod("l1", boolean.class);
+            getText = EditTextPreference.getMethod("n1");
+            getResourceId_MethodName = "s";
+        } else try {
             findPreference = SettingsFragment.getMethod("a", CharSequence.class);
             setSummary = Preference.getMethod("a", CharSequence.class);
             setIcon = Preference.getMethod("a", Drawable.class);
@@ -169,7 +178,12 @@ public class ZhihuPreference implements IHook {
 
         setOnPreferenceChangeListener = Helper.getMethodByParameterTypes(Preference, OnPreferenceChangeListener);
         setOnPreferenceClickListener = Helper.getMethodByParameterTypes(Preference, OnPreferenceClickListener);
-        try {
+        addPreferencesFromResourceAlt = null;
+        if (Helper.versionCode == 41910) {
+            setSharedPreferencesName = PreferenceManager.getMethod("t", String.class);
+            addPreferencesFromResource = PreferenceFragmentCompat.getMethod("Xh", int.class);
+            inflate = PreferenceInflater.getMethod("e", XmlPullParser.class, PreferenceGroup);
+        } else try {
             setSharedPreferencesName = PreferenceManager.getMethod("a", String.class);
             addPreferencesFromResource = PreferenceFragmentCompat.getMethod("b", int.class);
             inflate = PreferenceInflater.getMethod("a", XmlPullParser.class, PreferenceGroup);
@@ -211,9 +225,11 @@ public class ZhihuPreference implements IHook {
             SeekBarPreference_mSeekBarValueTextView.setAccessible(true);
             OnSeekBarChangeListener_seekBarPreferenceInstance = OnSeekBarChangeListener.getDeclaredField("j");
             OnSeekBarChangeListener_seekBarPreferenceInstance.setAccessible(true);
-            ListPreference_mEntries = ListPreference.getDeclaredFields()[0];
+            ListPreference_mEntries = Helper.versionCode == 41910
+                    ? ListPreference.getDeclaredField("d0") : ListPreference.getDeclaredFields()[0];
             ListPreference_mEntries.setAccessible(true);
-            ListPreference_mEntryValues = ListPreference.getDeclaredFields()[1];
+            ListPreference_mEntryValues = Helper.versionCode == 41910
+                    ? ListPreference.getDeclaredField("e0") : ListPreference.getDeclaredFields()[1];
             ListPreference_mEntryValues.setAccessible(true);
         }
 
