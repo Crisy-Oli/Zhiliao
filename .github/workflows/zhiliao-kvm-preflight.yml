@@ -4,7 +4,7 @@ on:
     branches: [lab/zhiliao-kvm-verification]
   workflow_dispatch:
 concurrency:
-  group: zhiliao-kvm-preflight-${{ github.ref }}
+  group: zhiliao-magisk30-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
