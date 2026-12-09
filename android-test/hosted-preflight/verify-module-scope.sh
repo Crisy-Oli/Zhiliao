@@ -89,12 +89,18 @@ grep -F "ZHILIAO_LAB_ATTACHED versionCode=${LAB_HOST_BUILD:-41812}" "$RUNNER_TEM
 echo 'MODULE_CALLBACK_VERIFIED (not yet feed gestures)'
 
 settings_ok=true
-if [[ "${LAB_TEST_PLAN:-home_search}" == settings_binding ]]; then
+if [[ "${LAB_TEST_PLAN:-home_search}" != home_search ]]; then
   if grep -F 'ZHILIAO_LAB_SETTINGS_HOOK_REGISTERED' "$RUNNER_TEMP/zhiliao-injection.log"; then
     echo 'SETTINGS_BINDING_REGISTERED_ON_HOST_NOT_UI_TESTED'
   else
     settings_ok=false
     echo 'SETTINGS_BINDING_NOT_REGISTERED'
+  fi
+  if [[ "$settings_ok" == true && "${LAB_TEST_PLAN:-home_search}" == settings_ui ]]; then
+    if ! bash android-test/hosted-preflight/inspect-settings.sh module_on; then
+      settings_ok=false
+      echo 'SETTINGS_UI_MODULE_ON_INCONCLUSIVE'
+    fi
   fi
 else
   bash android-test/hosted-preflight/inspect-home.sh module_on || echo "HOME_MODULE_ON_BLOCKED status=$?"
@@ -142,6 +148,12 @@ else
   if adb logcat -d -s LSPosed LSPosed-Bridge | grep -F 'ZHILIAO_LAB_SETTINGS_HOOK_REGISTERED'; then
     echo 'WARM_STOCK_CONTROL_TAINTED_BY_SETTINGS_HOOK'
     exit 23
+  fi
+  if [[ "${LAB_TEST_PLAN:-home_search}" == settings_ui ]]; then
+    if ! bash android-test/hosted-preflight/inspect-settings.sh scope_off_after; then
+      settings_ok=false
+      echo 'SETTINGS_UI_SCOPE_OFF_INCONCLUSIVE'
+    fi
   fi
   [[ "$settings_ok" == true ]]
 fi
