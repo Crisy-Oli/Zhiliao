@@ -8,7 +8,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
-from guest_ui import action
+from settings_ui import diagnostic
 
 APP = 'com.zhihu.android'
 ENTRY = APP + '/.app.ui.activity.LauncherActivity'
@@ -55,7 +55,28 @@ def startup():
 
 
 def guest_home(root):
-    return action(root, 'search') is not None and action(root, 'feed') is not None
+    # First display does not require the remote feed to load or scroll.
+    state = diagnostic(root)
+    return (state['home_feed'] and state['search_header']
+            and '推荐' in state['known_labels']
+            and not state['stock_privacy'] and not state['protected_prompt'])
+
+
+def confirm_home(stage):
+    for delay in (0, 4, 8):
+        time.sleep(delay)
+        root = current_window()
+        if guest_home(root):
+            return
+        state = diagnostic(root)
+        if state['stock_privacy'] or state['protected_prompt']:
+            break
+    # Only log whitelisted signals, never free text or feed item contents.
+    print('STARTUP_SURFACE', stage, 'app_nodes', state['app_nodes'],
+          'feed', int(state['home_feed']), 'search', int(state['search_header']),
+          'rec', int('推荐' in state['known_labels']), 'privacy', int(state['stock_privacy']),
+          'protected', int(state['protected_prompt']), flush=True)
+    raise ValueError('guest home shell not confirmed')
 
 
 def prime():
@@ -68,8 +89,7 @@ def prime():
         raise ValueError('ordinary consent not found and guest home not recognized')
     adb('shell', 'input', 'tap', *map(str, xy))
     time.sleep(22)
-    if not guest_home(current_window()):
-        raise ValueError('guest home not recognized after ordinary consent')
+    confirm_home('prime_after_consent')
 
 
 def sample(phase):
@@ -83,8 +103,8 @@ def sample(phase):
         log = adb('logcat', '-d', '-s', 'LSPosed', 'LSPosed-Bridge')
         if (MARK in log) != saw_on:
             raise ValueError('scope marker did not match')
-        if trial in (0, COUNT) and not guest_home(current_window()):
-            raise ValueError('expected guest home not recognized')
+        if trial in (0, COUNT):
+            confirm_home(f'{phase}_{trial}')
         if trial:
             timings.append(duration)
             print(f'COLD_START_SAMPLE phase={phase} trial={trial} total_ms={duration}', flush=True)

@@ -1,8 +1,9 @@
 import contextlib
 import io
 import unittest
+import xml.etree.ElementTree as ET
 
-from startup_benchmark import MAIN, parse_start, report
+from startup_benchmark import MAIN, guest_home, parse_start, report
 
 VALID = f'Status: ok\r\nLaunchState: COLD\r\nActivity: {MAIN}\r\nTotalTime: 842\r\nWaitTime: 905\r\nComplete'
 
@@ -20,6 +21,21 @@ class ColdStartTests(unittest.TestCase):
         ):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 parse_start(bad)
+
+    def test_accept_home_without_feed_items_and_reject_protected_prompt(self):
+        app = 'com.zhihu.android'
+        node = '<node package="%s" resource-id="%s" text="%s" bounds="[0,0][100,40]" />'
+        feed = node % (app, app + ':id/feed_content_container', '')
+        search = node % (app, app + ':id/search_container', '')
+        rec = node % (app, '', '推荐')
+        protect = node % ('android', '', '短信验证')
+        privacy = node % (app, app + ':id/privacy_first_root', '')
+        def screen(body):
+            return ET.fromstring('<hierarchy>' + body + '</hierarchy>')
+        self.assertTrue(guest_home(screen(feed + search + rec)))
+        for wrong in (feed + search, feed + rec, search + rec,
+                      feed + search + rec + protect, feed + search + rec + privacy):
+            self.assertFalse(guest_home(screen(wrong)))
 
     def test_compare_only_full_samples(self):
         with self.assertRaises(ValueError):
