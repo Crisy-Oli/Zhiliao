@@ -10,35 +10,35 @@ fetch() {
   curl -fLsS --retry 2 --max-time 100 --proto '=https' -o "$2" "$1"
   printf '%s  %s\n' "$3" "$2" | sha256sum -c
 }
-fetch https://github.com/topjohnwu/Magisk/releases/download/v30.7/Magisk-v30.7.apk "$lab/Magisk.zip" e0d32d2123532860f97123d927b1bb86c4e08e6fd8a48bfc6b5bee0afae9ebd5
+fetch https://gitlab.com/newbit/rootAVD/-/raw/613caa44371f85e1a461bc030e07ddc2d71afe32/rootAVD.sh "$lab/rootAVD.sh" f69e5524b3fab04abd9ad8a1a6a9053e3b4244228b4194379069ed0b7c9df036
+fetch https://github.com/topjohnwu/Magisk/releases/download/v27.0/Magisk-v27.0.apk "$lab/Magisk.zip" f511bd33d3242911d05b0939f910a3133ef2ba0e0ff1e098128f9f3cd0c16610
 fetch https://github.com/JingMatrix/Vector/releases/download/v1.10.2/LSPosed-v1.10.2-7182-zygisk-release.zip "$lab/LSPosed.zip" b8781c5703a5a27836b229830a6c09723c4eec03b2f601de66cebcb337ae04e9
 # Stage the verified Magisk module-install support files omitted by the AVD boot image patch.
 payload="$lab/databin"
 mkdir -p "$payload"
 unzip -j "$lab/Magisk.zip" 'assets/*.sh' assets/stub.apk -d "$payload"
-for binary in busybox magiskboot magiskinit magiskpolicy magisk; do
+for binary in busybox magiskboot magiskinit magiskpolicy magisk64; do
   unzip -p "$lab/Magisk.zip" "lib/x86_64/lib$binary.so" > "$payload/$binary"
   test -s "$payload/$binary"
 done
 chmod 0755 "$payload/"*
-# Use the Magisk project's documented API-35 AVD patcher.
-fetch https://raw.githubusercontent.com/topjohnwu/Magisk/v30.7/scripts/host_patch.sh "$lab/host_patch.sh" 1720669a684f75fe90a7318868dd4528f2e736a5ad5363f92a3c51c848d79703
-image="$ANDROID_HOME/system-images/android-35/google_apis/x86_64/ramdisk.img"
+# Only use the pinned local Magisk asset; do not choose versions over the network.
+sed -i '/^CheckAVDIsOnline() {/a\    AVDIsOnline=false; export AVDIsOnline; return 0' "$lab/rootAVD.sh"
+image=system-images/android-35/google_apis/x86_64/ramdisk.img
+before=$(sha256sum "$ANDROID_HOME/$image")
 avd=$(adb emu avd name | head -1 | tr -d '\r')
 [[ "$avd" =~ ^[A-Za-z0-9_.-]+$ ]]
-adb push "$payload/busybox" "$lab/host_patch.sh" "$image" /data/local/tmp/
-adb push "$lab/Magisk.zip" /data/local/tmp/magisk.apk
-timeout 150 adb shell 'sh /data/local/tmp/host_patch.sh /data/local/tmp/ramdisk.img'
-adb pull /data/local/tmp/ramdisk.img.magisk "$lab/ramdisk-patched.img"
-test -s "$lab/ramdisk-patched.img"
-! cmp -s "$image" "$lab/ramdisk-patched.img"
+timeout 240 bash "$lab/rootAVD.sh" "$image" </dev/null
+after=$(sha256sum "$ANDROID_HOME/$image")
+[[ "$before" != "$after" ]]
+
 port="${ANDROID_SERIAL#emulator-}"
 adb emu kill || true
 for i in {1..30}; do
   adb devices | grep -q "^$ANDROID_SERIAL[[:space:]]" || break
   sleep 1
 done
-"$ANDROID_HOME/emulator/emulator" -avd "$avd" -ramdisk "$lab/ramdisk-patched.img" -port "$port" -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$lab/rooted-emulator.log" 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd "$avd" -port "$port" -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$lab/rooted-emulator.log" 2>&1 &
 emu=$!
 trap 'kill "$emu" 2>/dev/null || true' EXIT
 wait_boot() {
