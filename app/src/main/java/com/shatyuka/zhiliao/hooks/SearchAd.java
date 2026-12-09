@@ -4,6 +4,7 @@ import com.shatyuka.zhiliao.Helper;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.LinkedList;
 
 import de.robv.android.xposed.XC_MethodHook;
@@ -11,6 +12,7 @@ import de.robv.android.xposed.XposedBridge;
 
 public class SearchAd implements IHook {
     static LinkedList<Method> converts = new LinkedList<>();
+    private Method presetMapper41910;
 
     static Field SearchTopTabsItemList_commercialData;
     static Field PresetWords_preset;
@@ -25,6 +27,13 @@ public class SearchAd implements IHook {
 
     @Override
     public void init(ClassLoader classLoader) throws Throwable {
+        if (Helper.versionCode == 41910) {
+            presetMapper41910 = resolvePresetMapper(
+                    classLoader.loadClass("com.zhihu.android.app.search.preset.v2.r0"),
+                    classLoader.loadClass("com.zhihu.android.api.model.PresetWords"),
+                    classLoader.loadClass("com.zhihu.android.api.model.SearchPreset"));
+            return;
+        }
         String[] classNames = {
                 "com.zhihu.android.net.b.b",
                 "com.zhihu.android.net.c.b",
@@ -76,8 +85,33 @@ public class SearchAd implements IHook {
         }
     }
 
+    static Method resolvePresetMapper(Class<?> owner, Class<?> input, Class<?> output)
+            throws NoSuchMethodException {
+        Method method = owner.getDeclaredMethod("c", input);
+        if (method.getReturnType() != output || Modifier.isStatic(method.getModifiers())
+                || Modifier.isAbstract(method.getModifiers())) {
+            throw new NoSuchMethodException("41910 search preset mapper signature mismatch");
+        }
+        return method;
+    }
+
     @Override
     public void hook() throws Throwable {
+        if (presetMapper41910 != null) {
+            // The verified native mapper already returns null when no preset is present.
+            // Keep its state transitions and refrain from rewriting general search responses.
+            XposedBridge.hookMethod(presetMapper41910, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (!param.hasThrowable() && param.getResult() != null
+                            && Helper.prefs.getBoolean("switch_mainswitch", false)
+                            && Helper.prefs.getBoolean("switch_searchad", true)) {
+                        param.setResult(null);
+                    }
+                }
+            });
+            return;
+        }
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) throws Throwable {
