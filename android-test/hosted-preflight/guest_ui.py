@@ -15,6 +15,10 @@ def inspect(root):
     print('SCREEN_STATE', state, 'APP_NODES', len(nodes), 'STATUS_LABELS', ','.join(labels), 
           'KNOWN_IDS', ','.join(ids), 'LOADING', int(loading))
 
+def usable(node):
+    x1,y1,x2,y2=bounds(node)
+    return x2-x1 >= 20 and y2-y1 >= 20
+
 def action(root, choice):
     nodes = in_app(root)
     state, _, _ = describe(root)
@@ -23,8 +27,13 @@ def action(root, choice):
     if choice == 'search':
         if not any(n.get('text','').strip() == '推荐' for n in nodes):
             return None
-        targets = [n for n in nodes if n.get('resource-id') == ID+'search_container'
-                   and n.get('enabled') == 'true']
+        # Resolve one visible header rectangle. Non-actionable duplicate/hidden
+        # views may occur during layout transitions and are not tap targets.
+        containers = [n for n in nodes if n.get('resource-id') == ID+'search_container'
+                      and n.get('enabled') == 'true' and usable(n)]
+        if len(containers) != 1:
+            return None
+        targets = containers
     elif choice == 'feed':
         if state not in ('ready', 'no_recognized_cards'):
             return None
@@ -47,8 +56,12 @@ if __name__ == '__main__':
     if sys.argv[1]=='state':
         inspect(root)
     elif sys.argv[1]=='search_open':
-        sys.exit(0 if any(n.get('class') == 'android.widget.EditText' and n.get('focused') == 'true' for n in in_app(root))
-                 else 21)
+        nodes = in_app(root)
+        blocked = any('验证码' in (n.get('text','') + n.get('content-desc',''))
+                      or n.get('resource-id') == ID+'privacy_first_root' for n in nodes)
+        found = any(n.get('class') == 'android.widget.EditText' and n.get('focused') == 'true'
+                    and n.get('password') != 'true' for n in nodes)
+        sys.exit(0 if not blocked and found else 21)
     else:
         args=action(root,sys.argv[1])
         if args is None: sys.exit(21)

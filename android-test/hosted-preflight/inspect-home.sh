@@ -36,7 +36,22 @@ finish() {
   rc=$?
   trap - EXIT
   set +e
-  sample nav_before && search_probe
+  # Independently re-open the guest homepage after the feed flow: long scrolling
+  # can hide its header. Keep the feed process and trace intact until it finishes.
+  if [[ -f "$work/before.xml" ]] &&
+     python3 "$ui" feed "$work/before.xml" >/dev/null &&
+     [[ "$(window_kind)" == zhihu ]]; then
+    echo "GUEST_SEARCH_FRESH_HEADER $phase"
+    if adb shell am force-stop com.zhihu.android &&
+       timeout 40 adb shell am start -W -n com.zhihu.android/.app.ui.activity.LauncherActivity >/dev/null; then
+      sleep 14
+      sample nav_before && search_probe
+    else
+      echo "GUEST_SEARCH_REOPEN_FAILED $phase"
+    fi
+  else
+    echo "GUEST_SEARCH_HOME_UNAVAILABLE $phase"
+  fi
   rm -rf -- "$work"
   exit "$rc"
 }

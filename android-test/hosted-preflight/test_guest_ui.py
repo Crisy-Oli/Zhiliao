@@ -29,3 +29,10 @@ class GuestUITests(unittest.TestCase):
         add(root,'privacy_first_root')
         self.assertIsNone(action(root,'feed'))
         self.assertIsNone(action(root,'search'))
+
+    def test_search_ignores_hidden_but_never_guesses_between_visible_headers(self):
+        root,add,_=tree()
+        add(root,'search_container',enabled='true',bounds='[0,0][0,0]')
+        self.assertEqual((160,50),action(root,'search'))
+        add(root,'search_container',enabled='true',bounds='[40,200][240,260]')
+        self.assertIsNone(action(root,'search'))
