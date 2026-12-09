@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Run only against a disposable emulator or dedicated Android test instance.
+set -Eeuo pipefail
+export LC_ALL=C
+lab="${LAB_DIR:-./android-smoke}"
+mkdir -p "$lab"
+host="$lab/zhihu-41812.apk"
+receipt="$lab/install.txt"
+url='https://www.zhihu.com/client/download/1355/zhihuwap64'
+hash='1fa30844d3e4cfb3c216e7c3f8996747ba4236bf53423dcfde0446985a50273d'
+if ! [[ -f "$host" ]]; then
+  curl -fLsS --retry 2 --max-time 180 -o "$host.part" "$url"
+  mv "$host.part" "$host"
+fi
+printf '%s  %s\n' "$hash" "$host" | sha256sum -c
+if [[ "${1:-}" = --checksum-only ]]; then exit; fi
+: "${ANDROID_SERIAL:?Provide a dedicated test ADB serial}"
+adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abilist | tee "$lab/abi.txt"
+grep -q 'arm64-v8a' "$lab/abi.txt"
+host_p='com.zhihu.android'
+date -u '+%FT%TZ' > "$receipt"
+timeout 160 adb -s "$ANDROID_SERIAL" install --no-streaming -r "$host" | tee -a "$receipt"
+grep -q '^Success' "$receipt"
+adb -s "$ANDROID_SERIAL" shell dumpsys package "$host_p" > "$lab/package.txt"
+grep -qE '(^|[[:space:]])versionCode=41812[[:space:]]' "$lab/package.txt"
+grep -qE '^[[:space:]]*versionName=11[.]18[.]0[[:space:]]*$' "$lab/package.txt"
+adb -s "$ANDROID_SERIAL" shell am force-stop "$host_p"
+adb -s "$ANDROID_SERIAL" shell monkey -p "$host_p" -c android.intent.category.LAUNCHER 1
+sleep 15
+adb -s "$ANDROID_SERIAL" shell dumpsys activity activities > "$lab/activities.txt"
+adb -s "$ANDROID_SERIAL" exec-out screencap -p > "$lab/baseline.png"
+adb -s "$ANDROID_SERIAL" logcat -d -s AndroidRuntime LSPosed LSPosed-Bridge > "$lab/runtime.txt"
+grep -E '(topResumedActivity|mResumedActivity).*com[.]zhihu[.]android' "$lab/activities.txt"
+printf '%s\n' 'BASELINE_ACTIVITY_RESUMED (does not prove feed or module functionality)'

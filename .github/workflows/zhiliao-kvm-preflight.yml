@@ -1,0 +1,34 @@
+name: Disposable Android KVM preflight
+on:
+  push:
+    branches: [lab/zhiliao-kvm-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the upstream-based test branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Enable KVM on the disposable runner
+        run: |
+          test -c /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm -a -w /dev/kvm
+      - name: Boot official Android 14 and attest Zhihu baseline
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-linux-hw-accel: false
+          cores: 2
+          ram-size: 3072M
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: bash android-test/hosted-preflight/verify-host.sh
