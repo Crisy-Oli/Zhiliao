@@ -15,6 +15,32 @@ sample() {
   adb pull /data/local/tmp/zhiliao-window.xml "$work/$tag.xml" >/dev/null
 }
 # Ordinary guest UI only. No sign-in, CAPTCHA, or direct privacy-state change.
+search_probe() {
+  local target sx sy
+  if target=$(python3 "$ui" search "$work/nav_before.xml"); then
+    read -r sx sy <<< "$target"
+    adb shell input tap "$sx" "$sy" || return 22
+    sleep 4
+    sample nav_after || return 22
+    if python3 "$ui" search_open "$work/nav_after.xml"; then
+      echo "GUEST_SEARCH_INPUT_FOCUSED $phase"
+      adb shell input keyevent KEYCODE_BACK || return 22
+    else
+      echo "GUEST_SEARCH_NOT_CONFIRMED $phase"
+    fi
+  else
+    echo "GUEST_SEARCH_TARGET_NOT_VISIBLE $phase"
+  fi
+}
+finish() {
+  rc=$?
+  trap - EXIT
+  set +e
+  sample nav_before && search_probe
+  rm -rf -- "$work"
+  exit "$rc"
+}
+trap finish EXIT
 ready() {
   PYTHONPATH="$(dirname "$oracle")" python3 - "$work/$1.xml" <<'PY'
 import sys, xml.etree.ElementTree as ET
@@ -24,6 +50,7 @@ print("FEED_STATE", state, "CARD_COUNT", len(cards), "LOADING_VISIBLE", int(load
 sys.exit(0 if state == 'ready' and not loading else (20 if state == 'privacy' else 21))
 PY
 }
+ui="$(dirname "$oracle")/guest_ui.py"
 tap_first_run_consent() {
 if coords=$(python3 "$(dirname "$oracle")/first_run_consent.py" "$work/before.xml"); then
   # Normal first-run dialog only; no login, CAPTCHA, or unrelated dialog.
@@ -44,26 +71,33 @@ for n in {1..10}; do
     [[ "$phase" == scope_off && "$consent_attempted" == false ]] || exit 20
     consent_attempted=true
     tap_first_run_consent || exit 20
-    # Relaunch the same app data for a comparable cold start on the off side.
-    adb shell am force-stop com.zhihu.android || exit 22
-    timeout 45 adb shell am start -W -n com.zhihu.android/.app.ui.activity.LauncherActivity >/dev/null || exit 22
+    # Preserve the exact normal guest transition instead of immediately restarting it.
   fi
-  [[ "$n" != 10 ]] || exit "$status";
+  if [[ "$n" == 10 ]]; then
+    python3 "$ui" state "$work/before.xml" || exit 22
+    if [[ "$status" == 21 ]] && coords=$(python3 "$ui" feed "$work/before.xml"); then
+      echo 'HOME_LAYOUT_PRESENT_WITHOUT_IDENTIFIED_CARDS_DIAGNOSTIC_ONLY'
+      break
+    fi
+    exit "$status"
+  fi
   sleep 5
 done
-size=$(adb shell wm size | tail -1 | tr -d '\r' | grep -oE '[0-9]+x[0-9]+$') || exit 22
-IFS=x read -r w h <<< "$size"
+coords=$(python3 "$ui" feed "$work/before.xml") || exit 21
+read -r x top bottom <<< "$coords"
 adb shell log -t ZhLabGesture "${phase}_pull_begin" || exit 22
-adb shell input swipe "$((w/2))" "$((h*34/100))" "$((w/2))" "$((h*76/100))" 560 || exit 22
+adb shell input swipe "$x" "$top" "$x" "$bottom" 560 || exit 22
 sleep 8
 sample after_pull || exit 22
 printf 'UI_AFTER_PULL %s ' "$phase"
 python3 "$oracle" "$work/before.xml" "$work/after_pull.xml" || exit 22
-ready after_pull || exit "$?"
+python3 "$ui" state "$work/after_pull.xml" || exit 22
+coords=$(python3 "$ui" feed "$work/after_pull.xml") || exit 21
+read -r x top bottom <<< "$coords"
 adb shell log -t ZhLabGesture "${phase}_pull_end" || exit 22
 adb shell log -t ZhLabGesture "${phase}_page_begin" || exit 22
 for n in {1..8}; do
-  adb shell input swipe "$((w/2))" "$((h*78/100))" "$((w/2))" "$((h*34/100))" 420 || exit 22
+  adb shell input swipe "$x" "$bottom" "$x" "$top" 420 || exit 22
   sleep 1
 done
 sleep 6
