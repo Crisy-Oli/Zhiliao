@@ -30,9 +30,15 @@ search_probe() {
         echo "GUEST_SEARCH_QUERY_ACTIVITY_UNVERIFIED $phase"
         return 0
       fi
-      if ! python3 "$ui" search_blank "$work/nav_after.xml"; then
-        echo "GUEST_SEARCH_QUERY_INPUT_NOT_EMPTY $phase"
+      if ! python3 "$ui" search_editable "$work/nav_after.xml"; then
+        echo "GUEST_SEARCH_QUERY_INPUT_UNVERIFIED $phase"
         return 0
+      fi
+      # Accessibility can expose hint text or a default keyword in the focused
+      # guest search field. Use normal select-all before typing, then demand
+      # exact readback. Never submit the hint, an old query, or a partial edit.
+      if ! python3 "$ui" search_blank "$work/nav_after.xml"; then
+        adb shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_A || return 22
       fi
       adb shell input text Android || return 22
       sample search_typed || return 22

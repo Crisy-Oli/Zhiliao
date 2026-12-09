@@ -55,11 +55,15 @@ def search_status(root, stage):
     nodes = in_app(root)
     visible = [n for n in nodes if usable(n)]
     text = [n.get('text', '').strip() for n in visible]
-    if any('验证码' in x or '输入手机号' in x for x in text) or any(
+    if any('验证码' in s or '输入手机号' in s or '输入密码' in s
+           for n in visible for s in (n.get('text',''), n.get('content-desc',''))) or any(
             n.get('resource-id') == ID+'privacy_first_root' for n in nodes):
         return False
     fields = [n for n in visible if n.get('class') == 'android.widget.EditText'
-              and n.get('focused') == 'true' and n.get('password') != 'true']
+              and n.get('focused') == 'true' and n.get('enabled') == 'true'
+              and n.get('password') == 'false']
+    if stage == 'search_editable':
+        return len(fields) == 1
     if stage == 'search_blank':
         return len(fields) == 1 and not fields[0].get('text','').strip()
     if stage == 'search_typed':
@@ -79,7 +83,7 @@ if __name__ == '__main__':
     root=ET.parse(sys.argv[2])
     if sys.argv[1]=='state':
         inspect(root)
-    elif sys.argv[1] in ('search_blank','search_typed','search_result'):
+    elif sys.argv[1] in ('search_editable','search_blank','search_typed','search_result'):
         sys.exit(0 if search_status(root,sys.argv[1]) else 21)
     elif sys.argv[1]=='search_open':
         nodes = in_app(root)
