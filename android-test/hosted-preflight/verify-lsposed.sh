@@ -11,13 +11,13 @@ fetch() {
   printf '%s  %s\n' "$3" "$2" | sha256sum -c
 }
 fetch https://gitlab.com/newbit/rootAVD/-/raw/613caa44371f85e1a461bc030e07ddc2d71afe32/rootAVD.sh "$lab/rootAVD.sh" f69e5524b3fab04abd9ad8a1a6a9053e3b4244228b4194379069ed0b7c9df036
-fetch https://github.com/topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk "$lab/Magisk.zip" 8bfd3346b3da5814f82eff6f1b1b5fedd0ad585f39a25709b23eb54aac45691d
+fetch https://github.com/topjohnwu/Magisk/releases/download/v27.0/Magisk-v27.0.apk "$lab/Magisk.zip" f511bd33d3242911d05b0939f910a3133ef2ba0e0ff1e098128f9f3cd0c16610
 fetch https://github.com/JingMatrix/Vector/releases/download/v1.10.2/LSPosed-v1.10.2-7182-zygisk-release.zip "$lab/LSPosed.zip" b8781c5703a5a27836b229830a6c09723c4eec03b2f601de66cebcb337ae04e9
 # Stage the verified Magisk module-install support files omitted by the AVD boot image patch.
 payload="$lab/databin"
 mkdir -p "$payload"
 unzip -j "$lab/Magisk.zip" 'assets/*.sh' assets/stub.apk -d "$payload"
-for binary in busybox magiskboot magiskinit magiskpolicy magisk; do
+for binary in busybox magiskboot magiskinit magiskpolicy magisk64; do
   unzip -p "$lab/Magisk.zip" "lib/x86_64/lib$binary.so" > "$payload/$binary"
   test -s "$payload/$binary"
 done
@@ -51,6 +51,7 @@ wait_boot() {
 wait_boot
 adb root
 adb wait-for-device
+adb shell 'id; ls -la /debug_ramdisk /sbin /data/adb 2>/dev/null' || true
 timeout 35 adb shell 'id; magisk -v'
 adb push "$payload" /data/local/tmp/lab-magisk-payload
 adb shell 'mkdir -p /data/adb/magisk && chmod 700 /data/adb/magisk &&
@@ -85,3 +86,5 @@ bash android-test/hosted-preflight/build-test-module.sh
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm path com.shatyuka.zhiliao
 echo TEST_MODULE_INSTALLED_NOT_YET_ENABLED
+
+bash android-test/hosted-preflight/verify-module-scope.sh

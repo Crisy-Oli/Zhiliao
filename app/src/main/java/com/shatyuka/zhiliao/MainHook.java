@@ -76,6 +76,7 @@ public class MainHook implements IXposedHookLoadPackage, IXposedHookZygoteInit {
                             Helper.toast("知了初始化失败，可能不支持当前版本知乎: " + version, Toast.LENGTH_SHORT);
                         } else {
                             Hooks.init(lpparam.classLoader);
+                            XposedBridge.log("ZHILIAO_LAB_ATTACHED versionCode=" + Helper.versionCode);
                             if (!Helper.prefs.getBoolean("switch_mainswitch", false))
                                 Helper.toast("知了加载成功，请到设置页面开启功能。", Toast.LENGTH_LONG);
                         }
