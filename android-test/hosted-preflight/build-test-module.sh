@@ -29,7 +29,17 @@ s=p.read_text()
 anchor='                hook.hook();'
 assert s.count(anchor)==1
 log='\n                if (hook instanceof ZhihuPreference) XposedBridge.log("ZHILIAO_LAB_SETTINGS_HOOK_REGISTERED");'
-p.write_text(s.replace(anchor, anchor+log))
+s=s.replace(anchor, anchor+log)
+begin='        for (IHook hook : hooks) {'
+start='                hook.init(classLoader);'
+ret=anchor+log
+failed='            } catch (Throwable e) {'
+assert all(s.count(k)==1 for k in (begin,start,ret,failed))
+s=s.replace(begin, begin+'\n            String stage = "init";')
+s=s.replace(start, start+'\n                stage = "register";')
+s=s.replace(ret, ret+'\n                android.util.Log.i("ZhLabHooks", "ZHILIAO_LAB_HOOK " + hook.getClass().getSimpleName() + " register returned -");')
+s=s.replace(failed, failed+'\n                android.util.Log.i("ZhLabHooks", "ZHILIAO_LAB_HOOK " + hook.getClass().getSimpleName() + " " + stage + " failed " + e.getClass().getSimpleName());')
+p.write_text(s)
 PY
 bash ./gradlew --no-daemon --no-configuration-cache --console=plain :app:testDebugUnitTest :app:assembleDebug
 test -s app/build/outputs/apk/debug/app-debug.apk

@@ -74,7 +74,12 @@ grep -F "ZHILIAO_LAB_ATTACHED versionCode=${LAB_HOST_BUILD:-41812}" "$RUNNER_TEM
 echo 'MODULE_CALLBACK_VERIFIED (not yet feed gestures)'
 
 settings_ok=true
-if [[ "${LAB_TEST_PLAN:-home_search}" != home_search ]]; then
+if [[ "${LAB_TEST_PLAN:-home_search}" == hook_inventory ]]; then
+  adb logcat -d -v brief -s ZhLabHooks:I '*:S' > "$RUNNER_TEMP/zhiliao-hook-on.log"
+  if ! python3 android-test/hosted-preflight/hook_inventory.py on "$RUNNER_TEMP/zhiliao-hook-on.log"; then
+    settings_ok=false
+  fi
+elif [[ "${LAB_TEST_PLAN:-home_search}" != home_search ]]; then
   if grep -F 'ZHILIAO_LAB_SETTINGS_HOOK_REGISTERED' "$RUNNER_TEMP/zhiliao-injection.log"; then
     echo 'SETTINGS_BINDING_REGISTERED_ON_HOST_NOT_UI_TESTED'
   else
@@ -139,6 +144,10 @@ else
       settings_ok=false
       echo 'SETTINGS_UI_SCOPE_OFF_INCONCLUSIVE'
     fi
+  fi
+  if [[ "${LAB_TEST_PLAN:-home_search}" == hook_inventory ]]; then
+    adb logcat -d -v brief -s ZhLabHooks:I '*:S' > "$RUNNER_TEMP/zhiliao-hook-off.log"
+    python3 android-test/hosted-preflight/hook_inventory.py off "$RUNNER_TEMP/zhiliao-hook-off.log"
   fi
   [[ "$settings_ok" == true ]]
 fi
