@@ -76,7 +76,9 @@ grep -F "ZHILIAO_LAB_ATTACHED versionCode=${LAB_HOST_BUILD:-41812}" "$RUNNER_TEM
 echo 'MODULE_CALLBACK_VERIFIED (not yet feed gestures)'
 
 settings_ok=true
-if [[ "${LAB_TEST_PLAN:-home_search}" == hook_inventory ]]; then
+if [[ "${LAB_TEST_PLAN:-home_search}" == startup_benchmark ]]; then
+  python3 android-test/hosted-preflight/startup_benchmark.py on
+elif [[ "${LAB_TEST_PLAN:-home_search}" == hook_inventory ]]; then
   adb logcat -d -v brief -s ZhLabHooks:I '*:S' > "$RUNNER_TEMP/zhiliao-hook-on.log"
   if ! python3 android-test/hosted-preflight/hook_inventory.py on "$RUNNER_TEMP/zhiliao-hook-on.log"; then
     settings_ok=false
@@ -134,7 +136,9 @@ if adb logcat -d -s LSPosed LSPosed-Bridge | grep -F "ZHILIAO_LAB_ATTACHED versi
   exit 23
 fi
 echo 'WARM_STOCK_SCOPE_OFF_VERIFIED'
-if [[ "${LAB_TEST_PLAN:-home_search}" == home_search ]]; then
+if [[ "${LAB_TEST_PLAN:-home_search}" == startup_benchmark ]]; then
+  python3 android-test/hosted-preflight/startup_benchmark.py off
+elif [[ "${LAB_TEST_PLAN:-home_search}" == home_search ]]; then
   bash android-test/hosted-preflight/inspect-home.sh scope_off_after || echo "HOME_SCOPE_OFF_AFTER_BLOCKED status=$?"
 else
   if adb logcat -d -s LSPosed LSPosed-Bridge | grep -F 'ZHILIAO_LAB_SETTINGS_HOOK_REGISTERED'; then

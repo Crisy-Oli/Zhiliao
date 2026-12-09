@@ -92,9 +92,10 @@ sleep 16
 adb shell dumpsys activity activities | grep -Ei '(resumedactivity|mFocusedApp).*com[.]zhihu[.]android'
 adb shell pidof com.zhihu.android
 echo ROOTED_STOCK_APP_RESUMED
-export LAB_TEST_PLAN="${LAB_TEST_PLAN:-hook_inventory}"
+export LAB_TEST_PLAN="${LAB_TEST_PLAN:-startup_benchmark}"
 case "$LAB_TEST_PLAN" in
   settings_binding|settings_ui|hook_inventory) ;;
+  startup_benchmark) python3 android-test/hosted-preflight/startup_benchmark.py prime ;;
   home_search) bash android-test/hosted-preflight/inspect-home.sh scope_off || echo "HOME_SCOPE_OFF_BLOCKED status=$?" ;;
   *) exit 2 ;;
 esac

@@ -16,6 +16,7 @@ if [[ "${LAB_HOST_BUILD:-41812}" == 41910 ]]; then
     "${LAB_DIR:-./android-smoke}/zhihu-41910.apk" "$ANDROID_HOME/build-tools/35.0.0/dexdump"
 fi
 # Add diagnostics only to this hosted test build; do not package it in ordinary builds.
+if [[ "${LAB_TEST_PLAN:-home_search}" != startup_benchmark ]]; then
 install -m 0644 android-test/hosted-preflight/LabFeedObserver.java app/src/main/java/com/shatyuka/zhiliao/LabFeedObserver.java
 python3 - <<'PY'
 from pathlib import Path
@@ -41,6 +42,7 @@ s=s.replace(ret, ret+'\n                android.util.Log.i("ZhLabHooks", "ZHILIA
 s=s.replace(failed, failed+'\n                android.util.Log.i("ZhLabHooks", "ZHILIAO_LAB_HOOK " + hook.getClass().getSimpleName() + " " + stage + " failed " + e.getClass().getSimpleName());')
 p.write_text(s)
 PY
+fi
 bash ./gradlew --no-daemon --no-configuration-cache --console=plain :app:testDebugUnitTest :app:assembleDebug
 test -s app/build/outputs/apk/debug/app-debug.apk
 unzip -Z1 app/build/outputs/apk/debug/app-debug.apk | grep -E '/libzhiliao\.so$'
