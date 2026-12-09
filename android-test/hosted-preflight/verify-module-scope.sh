@@ -74,3 +74,6 @@ grep -F 'ZHILIAO_LAB_ATTACHED versionCode=41812' "$RUNNER_TEMP/zhiliao-injection
 echo 'MODULE_CALLBACK_VERIFIED (not yet feed gestures)'
 
 bash android-test/hosted-preflight/inspect-home.sh module_on || echo "HOME_MODULE_ON_BLOCKED status=$?"
+
+# Fixed tags, no item contents, credentials or network traffic.
+adb logcat -d -v monotonic -s ZhLabFeed:I ZhLabGesture:I '*:S' | tail -120

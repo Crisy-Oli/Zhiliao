@@ -11,6 +11,16 @@ git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init
 sed -i 's/abiFilters "arm64-v8a", "armeabi-v7a"/abiFilters "arm64-v8a", "x86_64"/' app/build.gradle
 grep -Fq 'abiFilters "arm64-v8a", "x86_64"' app/build.gradle
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+# Add diagnostics only to this hosted test build; do not package it in ordinary builds.
+install -m 0644 android-test/hosted-preflight/LabFeedObserver.java app/src/main/java/com/shatyuka/zhiliao/LabFeedObserver.java
+python3 - <<'PY'
+from pathlib import Path
+p=Path('app/src/main/java/com/shatyuka/zhiliao/MainHook.java')
+s=p.read_text()
+anchor='Hooks.init(lpparam.classLoader);'
+assert s.count(anchor)==1
+p.write_text(s.replace(anchor, anchor+'\n                            LabFeedObserver.install(lpparam.classLoader, Helper.versionCode);'))
+PY
 bash ./gradlew --no-daemon --no-configuration-cache --console=plain :app:testDebugUnitTest :app:assembleDebug
 test -s app/build/outputs/apk/debug/app-debug.apk
 unzip -Z1 app/build/outputs/apk/debug/app-debug.apk | grep -E '/libzhiliao\.so$'
