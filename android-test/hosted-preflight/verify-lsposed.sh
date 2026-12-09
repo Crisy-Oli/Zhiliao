@@ -24,13 +24,23 @@ done
 chmod 0755 "$payload/"*
 # Only use the pinned local Magisk asset; do not choose versions over the network.
 sed -i '/^CheckAVDIsOnline() {/a\    AVDIsOnline=false; export AVDIsOnline; return 0' "$lab/rootAVD.sh"
+# This headless lab uses the Magisk CLI, not its optional manager UI.
+# Upstream retries "adb install Apps/*" forever if the guest disconnects
+# before providing a manager APK. Boot patch integrity is verified separately.
+test "$(grep -c '^install_apps() {' "$lab/rootAVD.sh")" = 1
+sed -i '/^install_apps() {/a\    return 0' "$lab/rootAVD.sh"
+bash -n "$lab/rootAVD.sh"
 image=system-images/android-35/google_apis/x86_64/ramdisk.img
 before=$(sha256sum "$ANDROID_HOME/$image")
 avd=$(adb emu avd name | head -1 | tr -d '\r')
 [[ "$avd" =~ ^[A-Za-z0-9_.-]+$ ]]
 timeout 240 bash "$lab/rootAVD.sh" "$image" </dev/null
+test -s "$ANDROID_HOME/$image"
 after=$(sha256sum "$ANDROID_HOME/$image")
-[[ "$before" != "$after" ]]
+if [[ "$before" == "$after" ]]; then
+  echo 'ROOTAVD_BOOT_IMAGE_UNCHANGED' >&2
+  exit 1
+fi
 
 port="${ANDROID_SERIAL#emulator-}"
 adb emu kill || true
