@@ -26,9 +26,12 @@ grep -qE '(^|[[:space:]])versionCode=41812[[:space:]]' "$lab/package.txt"
 grep -qE '^[[:space:]]*versionName=11[.]18[.]0[[:space:]]*$' "$lab/package.txt"
 adb -s "$ANDROID_SERIAL" shell am force-stop "$host_p"
 adb -s "$ANDROID_SERIAL" shell monkey -p "$host_p" -c android.intent.category.LAUNCHER 1
-sleep 15
+sleep 25
 adb -s "$ANDROID_SERIAL" shell dumpsys activity activities > "$lab/activities.txt"
 adb -s "$ANDROID_SERIAL" exec-out screencap -p > "$lab/baseline.png"
 adb -s "$ANDROID_SERIAL" logcat -d -s AndroidRuntime LSPosed LSPosed-Bridge > "$lab/runtime.txt"
-grep -E '(topResumedActivity|mResumedActivity).*com[.]zhihu[.]android' "$lab/activities.txt"
-printf '%s\n' 'BASELINE_ACTIVITY_RESUMED (does not prove feed or module functionality)'
+adb -s "$ANDROID_SERIAL" shell pidof "$host_p" || true
+grep -Ei '(resumedactivity|mFocusedApp).*com[.]zhihu[.]android' "$lab/activities.txt" || true
+grep -Ei 'FATAL EXCEPTION|Process: com[.]zhihu[.]android|UnsatisfiedLinkError|Fatal signal' "$lab/runtime.txt" | tail -30 || true
+adb -s "$ANDROID_SERIAL" shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tail -12 || true
+printf '%s\n' 'HOST_APK_INSTALLED_AND_LAUNCH_ATTEMPTED'

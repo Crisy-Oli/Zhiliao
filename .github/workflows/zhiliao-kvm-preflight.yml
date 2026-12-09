@@ -11,7 +11,7 @@ permissions:
 jobs:
   android-preflight:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out the upstream-based test branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -37,4 +37,6 @@ jobs:
           cores: 2
           ram-size: 3072M
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: bash android-test/hosted-preflight/verify-host.sh
+          script: |
+            bash android-test/hosted-preflight/verify-host.sh
+            bash android-test/hosted-preflight/verify-lsposed.sh
