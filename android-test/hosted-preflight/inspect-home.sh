@@ -25,38 +25,12 @@ sys.exit(0 if state == 'ready' and not loading else (20 if state == 'privacy' el
 PY
 }
 tap_first_run_consent() {
-if coords=$(python3 - "$work/before.xml" <<'MATCH'
-import re, sys, xml.etree.ElementTree as ET
-pkg = 'com.zhihu.android'
-root = ET.parse(sys.argv[1])
-nodes = [n for n in root.iter('node') if n.get('package') == pkg]
-panels = [n for n in nodes if n.get('resource-id') == pkg + ':id/privacy_first_root']
-if len(panels) != 1:
-sys.exit(2)
-panel = panels[0]
-if not any('个人信息保护指引' in (n.get('text','') + n.get('content-desc','')) for n in panel.iter('node')):
-sys.exit(3)
-eligible = [n for n in panel.iter('node') if n.get('package') == pkg
-        and n.get('resource-id') == pkg + ':id/tv_agree_continue'
-        and ''.join(n.get('text','').split()) == '同意并继续'
-        and n.get('enabled') == 'true']
-if len(eligible) != 1:
-sys.exit(4)
-def bounds(node):
-m = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds',''))
-return tuple(map(int, m.groups())) if m else (0, 0, 0, 0)
-x1, y1, x2, y2 = bounds(eligible[0])
-px1, py1, px2, py2 = bounds(panel)
-if not (px1 <= x1 < x2 <= px2 and py1 <= y1 < y2 <= py2):
-sys.exit(5)
-print((x1+x2)//2, (y1+y2)//2)
-MATCH
-); then
+if coords=$(python3 "$(dirname "$oracle")/first_run_consent.py" "$work/before.xml"); then
   # Normal first-run dialog only; no login, CAPTCHA, or unrelated dialog.
   read -r x y <<< "$coords"
   adb shell input tap "$x" "$y" || exit 22
   echo 'ZH_CONSENT_TAPPED_ONCE_VIA_UI'
-  sleep 18
+  sleep 22
 else
   echo "ZH_CONSENT_NOT_TAPPED_SCREEN_MISMATCH status=$?"
   return 20
