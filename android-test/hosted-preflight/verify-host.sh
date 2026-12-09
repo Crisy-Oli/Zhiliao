@@ -20,10 +20,29 @@ case "$build" in
 esac
 host="$lab/zhihu-$build.apk"
 receipt="$lab/install.txt"
+verify() {
+  printf '%s  %s\n' "$hash" "$1" | sha256sum -c
+}
+download() {
+  local source_label=$1 source_url=$2
+  echo "STOCK_APK_DOWNLOAD build=$build route=$source_label"
+  if timeout 125 curl -fLsS --proto '=https' --proto-redir '=https' --retry 1 --retry-all-errors \
+      --connect-timeout 12 --max-time 85 --retry-max-time 80 -o "$host.part" "$source_url" &&
+      verify "$host.part"; then
+    mv "$host.part" "$host"
+    return 0
+  fi
+  rm -f "$host.part"
+  return 1
+}
 if ! [[ -f "$host" ]]; then
-  curl -fLsS --proto '=https' --retry 2 --max-time 180 -o "$host.part" "$url"
-  printf '%s  %s\n' "$hash" "$host.part" | sha256sum -c
-  mv "$host.part" "$host"
+  if [[ "$build" == 41910 ]]; then
+    # Alternate route reaches the same official package; never accept a version/hash drift.
+    download official-dispatch 'https://www.zhihu.com/client/download/1355/zhihuwap64' ||
+      download pinned-cdn "$url" || exit 56
+  else
+    download pinned-cdn "$url" || exit 56
+  fi
 fi
 printf '%s  %s\n' "$hash" "$host" | sha256sum -c
 if [[ "${1:-}" = --checksum-only ]]; then exit; fi

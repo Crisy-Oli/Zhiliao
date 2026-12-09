@@ -21,6 +21,8 @@ jobs:
           persist-credentials: false
       - name: Check guest UI test suite
         run: python3 -m unittest discover -s android-test/hosted-preflight -p 'test_*.py' -v
+      - name: Fetch and verify the pinned host before booting Android
+        run: bash android-test/hosted-preflight/verify-host.sh --checksum-only
       - name: Enable KVM on the disposable runner
         run: |
           test -c /dev/kvm
