@@ -3,6 +3,9 @@ on:
   push:
     branches: [lab/zhiliao-kvm-verification]
   workflow_dispatch:
+concurrency:
+  group: zhiliao-kvm-preflight-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -20,7 +23,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm -a -w /dev/kvm
+          sudo udevadm settle --timeout=15
+          sudo chmod a+rw /dev/kvm
+          ls -l /dev/kvm
+          python3 -c 'import os,fcntl; fd=os.open("/dev/kvm", os.O_RDWR); rev=fcntl.ioctl(fd,0xAE00,0); print("KVM API revision:",rev); assert rev==12'
       - name: Boot official Android 14 and attest Zhihu baseline
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
