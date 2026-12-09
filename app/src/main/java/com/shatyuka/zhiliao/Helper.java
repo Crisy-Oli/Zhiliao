@@ -58,11 +58,10 @@ public class Helper {
     @SuppressWarnings("deprecation")
     static boolean init(ClassLoader classLoader) {
         try {
-            initSharedClasses(classLoader);
-
-            prefs = context.getSharedPreferences("zhiliao_preferences", Context.MODE_PRIVATE);
-            packageInfo = context.getPackageManager().getPackageInfo("com.zhihu.android", 0);
+            packageInfo = context.getPackageManager().getPackageInfo(hookPackage, 0);
             versionCode = packageInfo.versionCode;
+            prefs = context.getSharedPreferences("zhiliao_preferences", Context.MODE_PRIVATE);
+            initSharedClasses(classLoader);
 
             regex_title = compileRegex(prefs.getString("edit_title", ""));
             regex_author = compileRegex(prefs.getString("edit_author", ""));
@@ -72,7 +71,7 @@ public class Helper {
             sensitivity = 10 - prefs.getInt("seekbar_sensitivity", 5);
 
             return true;
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             XposedBridge.log("[Zhiliao] " + e);
             return false;
         }
@@ -86,10 +85,12 @@ public class Helper {
         } catch (ClassNotFoundException ignore) {
             IZhihuWebView = classLoader.loadClass("com.zhihu.android.app.search.ui.widget.SearchResultLayout").getDeclaredField("c").getType();
         }
-        WebViewClientWrapper = findClass(classLoader, "com.zhihu.android.app.mercury.web.", 0, 2,
-                (Class<?> clazz) -> clazz.getSuperclass() == WebViewClient.class);
+        WebViewClientWrapper = WebViewBinding.resolve(versionCode, classLoader, WebViewClient.class);
         if (WebViewClientWrapper == null)
-            throw new ClassNotFoundException("com.zhihu.android.app.mercury.web.WebViewClientWrapper");
+            WebViewClientWrapper = findClass(classLoader, "com.zhihu.android.app.mercury.web.", 0, 2,
+                    (Class<?> clazz) -> clazz.getSuperclass() == WebViewClient.class);
+        if (WebViewClientWrapper == null)
+            XposedBridge.log("[Zhiliao] WebView wrapper absent; wrapper-specific hooks disabled");
 
         DataUnique_type = classLoader.loadClass("com.zhihu.android.api.model.template.DataUnique").getField("type");
     }

@@ -63,6 +63,8 @@ public class WebView implements IHook {
             }
         });
 
+        if (Helper.WebViewClientWrapper == null)
+            return;
         XposedHelpers.findAndHookMethod(Helper.WebViewClientWrapper, "onPageStarted", android.webkit.WebView.class, String.class, Bitmap.class, new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {

@@ -33,7 +33,15 @@ public class ExternLink implements IHook {
 
     @Override
     public void init(ClassLoader classLoader) throws Throwable {
-        shouldOverrideUrlLoading = Helper.WebViewClientWrapper.getMethod("shouldOverrideUrlLoading", WebView.class, WebResourceRequest.class);
+        shouldOverrideUrlLoading = null;
+        if (Helper.WebViewClientWrapper != null) {
+            try {
+                shouldOverrideUrlLoading = Helper.WebViewClientWrapper.getDeclaredMethod(
+                        "shouldOverrideUrlLoading", WebView.class, WebResourceRequest.class);
+            } catch (NoSuchMethodException ignored) {
+                // Continue with app-level routing without hooking the platform base class.
+            }
+        }
 
         try {
             H5Event = classLoader.loadClass("com.zhihu.android.app.mercury.api.a");
@@ -58,28 +66,30 @@ public class ExternLink implements IHook {
 
     @Override
     public void hook() throws Throwable {
-        XposedBridge.hookMethod(shouldOverrideUrlLoading, new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam param) {
-                WebResourceRequest request = (WebResourceRequest) param.args[1];
-                Uri uri = request.getUrl();
-                if ("link.zhihu.com".equals(uri.getHost())) {
-                    if (Helper.prefs.getBoolean("switch_mainswitch", false) && (Helper.prefs.getBoolean("switch_externlink", false) || Helper.prefs.getBoolean("switch_externlinkex", false))) {
-                        Uri url = Uri.parse(uri.getQueryParameter("target"));
-                        if (Helper.prefs.getBoolean("switch_externlinkex", false)) {
-                            Intent intent = new Intent(Intent.ACTION_VIEW, url);
-                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                            Helper.context.startActivity(intent);
-                            param.setResult(true);
-                        } else {
-                            WebResourceRequestImpl request2 = new WebResourceRequestImpl(request);
-                            request2.url = url;
-                            param.args[1] = request2;
+        if (shouldOverrideUrlLoading != null) {
+            XposedBridge.hookMethod(shouldOverrideUrlLoading, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    WebResourceRequest request = (WebResourceRequest) param.args[1];
+                    Uri uri = request.getUrl();
+                    if ("link.zhihu.com".equals(uri.getHost())) {
+                        if (Helper.prefs.getBoolean("switch_mainswitch", false) && (Helper.prefs.getBoolean("switch_externlink", false) || Helper.prefs.getBoolean("switch_externlinkex", false))) {
+                            Uri url = Uri.parse(uri.getQueryParameter("target"));
+                            if (Helper.prefs.getBoolean("switch_externlinkex", false)) {
+                                Intent intent = new Intent(Intent.ACTION_VIEW, url);
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                Helper.context.startActivity(intent);
+                                param.setResult(true);
+                            } else {
+                                WebResourceRequestImpl request2 = new WebResourceRequestImpl(request);
+                                request2.url = url;
+                                param.args[1] = request2;
+                            }
                         }
                     }
                 }
-            }
-        });
+            });
+        }
 
         XposedBridge.hookMethod(openUrl, new XC_MethodHook() {
             @Override

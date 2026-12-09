@@ -10,21 +10,21 @@ fetch() {
   curl -fLsS --retry 2 --max-time 100 --proto '=https' -o "$2" "$1"
   printf '%s  %s\n' "$3" "$2" | sha256sum -c
 }
-fetch https://raw.githubusercontent.com/newbit1/rootAVD/c8638d0ee386017d9f1a0ed5247bb6f0749bbcff/rootAVD.sh "$lab/rootAVD.sh" 78a49802a896962324fa090153740aab3eb017a1231ab96d809017590271afec
-fetch https://github.com/topjohnwu/Magisk/releases/download/v27.0/Magisk-v27.0.apk "$lab/Magisk.zip" f511bd33d3242911d05b0939f910a3133ef2ba0e0ff1e098128f9f3cd0c16610
-fetch https://github.com/LSPosed/LSPosed/releases/download/v1.9.2/LSPosed-v1.9.2-7024-zygisk-release.zip "$lab/LSPosed.zip" 0ebc6bcb465d1c4b44b7220ab5f0252e6b4eb7fe43da74650476d2798bb29622
+fetch https://gitlab.com/newbit/rootAVD/-/raw/613caa44371f85e1a461bc030e07ddc2d71afe32/rootAVD.sh "$lab/rootAVD.sh" f69e5524b3fab04abd9ad8a1a6a9053e3b4244228b4194379069ed0b7c9df036
+fetch https://github.com/topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk "$lab/Magisk.zip" 8bfd3346b3da5814f82eff6f1b1b5fedd0ad585f39a25709b23eb54aac45691d
+fetch https://github.com/JingMatrix/Vector/releases/download/v1.10.2/LSPosed-v1.10.2-7182-zygisk-release.zip "$lab/LSPosed.zip" b8781c5703a5a27836b229830a6c09723c4eec03b2f601de66cebcb337ae04e9
 # Stage the verified Magisk module-install support files omitted by the AVD boot image patch.
 payload="$lab/databin"
 mkdir -p "$payload"
 unzip -j "$lab/Magisk.zip" 'assets/*.sh' assets/stub.apk -d "$payload"
-for binary in busybox magiskboot magiskinit magiskpolicy magisk64; do
+for binary in busybox magiskboot magiskinit magiskpolicy magisk; do
   unzip -p "$lab/Magisk.zip" "lib/x86_64/lib$binary.so" > "$payload/$binary"
   test -s "$payload/$binary"
 done
 chmod 0755 "$payload/"*
 # Only use the pinned local Magisk asset; do not choose versions over the network.
 sed -i '/^CheckAVDIsOnline() {/a\    AVDIsOnline=false; export AVDIsOnline; return 0' "$lab/rootAVD.sh"
-image=system-images/android-34/google_apis/x86_64/ramdisk.img
+image=system-images/android-35/google_apis/x86_64/ramdisk.img
 before=$(sha256sum "$ANDROID_HOME/$image")
 avd=$(adb emu avd name | head -1 | tr -d '\r')
 [[ "$avd" =~ ^[A-Za-z0-9_.-]+$ ]]
@@ -72,3 +72,16 @@ adb shell 'magisk -v; cat /data/adb/modules/zygisk_lsposed/module.prop'
 adb logcat -d -s LSPosed LSPosed-Bridge Zygisk | tail -160
 adb shell 'pidof lspd || pidof lsposed || ps -A -o PID,ARGS | grep -E "[o]rg[.]lsposed[.]lspd[.]Main|[l]spd"'
 echo "LSPOSED_DAEMON_VERIFIED (not yet target process injection)"
+
+# Re-check stock Zhihu after rooting, without any Zhihu module installed.
+stock='com.zhihu.android/.app.ui.activity.LauncherActivity'
+adb shell am force-stop com.zhihu.android
+timeout 40 adb shell am start -W -n "$stock"
+sleep 16
+adb shell dumpsys activity activities | grep -Ei '(resumedactivity|mFocusedApp).*com[.]zhihu[.]android'
+adb shell pidof com.zhihu.android
+echo ROOTED_STOCK_APP_RESUMED
+bash android-test/hosted-preflight/build-test-module.sh
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell pm path com.shatyuka.zhiliao
+echo TEST_MODULE_INSTALLED_NOT_YET_ENABLED
