@@ -1,0 +1,13 @@
+type,n,ad_stride,upstream_median_ns,new_median_ns,upstream_over_new
+ArrayList,30,0,92,139,0.66
+ArrayList,30,4,143,138,1.04
+ArrayList,300,0,1337,657,2.04
+ArrayList,300,4,5635,15858,0.36
+ArrayList,3000,0,5181,4151,1.25
+ArrayList,3000,4,46171,20640,2.24
+LinkedList,30,0,569,634,0.90
+LinkedList,30,4,250,1315,0.19
+LinkedList,300,0,19065,2081,9.16
+LinkedList,300,4,19694,2784,7.07
+LinkedList,3000,0,3301547,26196,126.03
+LinkedList,3000,4,3539492,204531,17.31
