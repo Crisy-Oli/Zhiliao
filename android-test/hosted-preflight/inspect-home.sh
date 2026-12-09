@@ -3,7 +3,7 @@ set -Eeuo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 [[ "${ANDROID_SERIAL:-}" =~ ^emulator-[0-9]+$ ]]
 phase="${1:?use scope_off or module_on}"
-[[ "$phase" == scope_off || "$phase" == module_on ]]
+[[ "$phase" == scope_off || "$phase" == module_on || "$phase" == scope_off_after ]]
 oracle="$(dirname "$0")/feed_evidence.py"
 work=$(mktemp -d "$RUNNER_TEMP/zhiliao-$phase.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT

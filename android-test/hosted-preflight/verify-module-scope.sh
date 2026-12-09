@@ -76,4 +76,40 @@ echo 'MODULE_CALLBACK_VERIFIED (not yet feed gestures)'
 bash android-test/hosted-preflight/inspect-home.sh module_on || echo "HOME_MODULE_ON_BLOCKED status=$?"
 
 # Fixed tags, no item contents, credentials or network traffic.
-adb logcat -d -v monotonic -s ZhLabFeed:I ZhLabGesture:I '*:S' | tail -120
+trace="$RUNNER_TEMP/zhiliao-module-on-trace.log"
+adb logcat -d -v monotonic -s ZhLabFeed:I ZhLabGesture:I '*:S' > "$trace"
+tail -120 "$trace"
+python3 android-test/hosted-preflight/trace_evidence.py "$trace"
+
+# Restore scope OFF without clearing Zhihu's data, then do the same warm-start check.
+# This control shares the same onboarding state and Android reboot as module_on.
+cat > "$sql" <<SQL
+.bail on
+.timeout 10000
+BEGIN IMMEDIATE;
+DELETE FROM scope WHERE mid=(SELECT mid FROM modules WHERE module_pkg_name='$pkg') AND app_pkg_name='$app';
+SELECT count(*) FROM scope JOIN modules USING(mid) WHERE module_pkg_name='$pkg' AND app_pkg_name='$app';
+COMMIT;
+SQL
+test "$(adb shell "sqlite3 '$db'" < "$sql" | tr -d '\r')" = 0
+adb reboot
+sleep 15
+deadline=$((SECONDS+210))
+until timeout 8 adb shell getprop sys.boot_completed 2>/dev/null | grep -q '^1'; do
+  test "$SECONDS" -lt "$deadline"
+  sleep 3
+done
+adb root
+timeout 35 adb wait-for-device
+adb shell pidof lspd
+test "$(adb shell "sqlite3 '$db' \"SELECT count(*) FROM scope JOIN modules USING(mid) WHERE module_pkg_name='$pkg' AND app_pkg_name='$app';\"" | tr -d '\r')" = 0
+adb logcat -c
+timeout 45 adb shell am start -W -n "$app/.app.ui.activity.LauncherActivity"
+sleep 18
+adb shell pidof "$app"
+if adb logcat -d -s LSPosed LSPosed-Bridge | grep -F "ZHILIAO_LAB_ATTACHED versionCode="; then
+  echo 'WARM_STOCK_CONTROL_TAINTED_BY_MODULE'
+  exit 23
+fi
+echo 'WARM_STOCK_SCOPE_OFF_VERIFIED'
+bash android-test/hosted-preflight/inspect-home.sh scope_off_after || echo "HOME_SCOPE_OFF_AFTER_BLOCKED status=$?"
