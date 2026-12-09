@@ -17,7 +17,7 @@ final class LabFeedObserver {
     private static final String OWNER = "com.zhihu.android.app.ui.fragment.paging.BasePagingFragment";
 
     static void install(ClassLoader loader, int build) {
-        if (build != 41812) return;
+        if (build != 41812 && build != 41910) return;
         try {
             Class<?> type = loader.loadClass(OWNER);
             Class<?> page = loader.loadClass("com.zhihu.android.api.model.ZHObjectList");

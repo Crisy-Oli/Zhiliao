@@ -70,7 +70,7 @@ adb shell pidof "$app"
 adb shell dumpsys activity activities | grep -Ei '(resumedactivity|mFocusedApp).*com[.]zhihu[.]android'
 adb logcat -d -s LSPosed LSPosed-Bridge AndroidRuntime > "$RUNNER_TEMP/zhiliao-injection.log"
 grep -F "$pkg" "$RUNNER_TEMP/zhiliao-injection.log" || true
-grep -F 'ZHILIAO_LAB_ATTACHED versionCode=41812' "$RUNNER_TEMP/zhiliao-injection.log"
+grep -F "ZHILIAO_LAB_ATTACHED versionCode=${LAB_HOST_BUILD:-41812}" "$RUNNER_TEMP/zhiliao-injection.log"
 echo 'MODULE_CALLBACK_VERIFIED (not yet feed gestures)'
 
 bash android-test/hosted-preflight/inspect-home.sh module_on || echo "HOME_MODULE_ON_BLOCKED status=$?"

@@ -64,6 +64,18 @@ else
 fi
 }
 consent_attempted=false
+window_kind() {
+  local focus
+  focus=$(adb shell dumpsys window | grep -m1 'mCurrentFocus=' || true)
+  case "$focus" in
+    *com.zhihu.android/*) echo zhihu ;;
+    *com.google.android.apps.nexuslauncher/*|*com.android.launcher3/*) echo launcher ;;
+    *com.android.systemui/*|*com.google.android.permissioncontroller/*|*com.android.permissioncontroller/*) echo system ;;
+    *mCurrentFocus=null*|"") echo none ;;
+    *) echo other ;;
+  esac
+}
+relaunched=false
 for n in {1..10}; do
   sample before || exit 22
   if ready before; then break; else status=$?; fi
@@ -73,7 +85,19 @@ for n in {1..10}; do
     tap_first_run_consent || exit 20
     # Preserve the exact normal guest transition instead of immediately restarting it.
   fi
+  if [[ "$status" == 21 && "$n" == 5 ]]; then
+    focused=$(window_kind)
+    alive=0
+    if adb shell pidof com.zhihu.android >/dev/null; then alive=1; fi
+    echo "GUEST_FOREGROUND $phase window=$focused app_process=$alive"
+    if [[ "$focused" == launcher && "$relaunched" == false ]]; then
+      relaunched=true
+      timeout 30 adb shell am start -W -n com.zhihu.android/.app.ui.activity.LauncherActivity >/dev/null || exit 22
+      echo "GUEST_RELAUNCHED_FROM_LAUNCHER $phase"
+    fi
+  fi
   if [[ "$n" == 10 ]]; then
+    echo "GUEST_FOREGROUND_LAST $phase window=$(window_kind)"
     python3 "$ui" state "$work/before.xml" || exit 22
     if [[ "$status" == 21 ]] && coords=$(python3 "$ui" feed "$work/before.xml"); then
       echo 'HOME_LAYOUT_PRESENT_WITHOUT_IDENTIFIED_CARDS_DIAGNOSTIC_ONLY'
