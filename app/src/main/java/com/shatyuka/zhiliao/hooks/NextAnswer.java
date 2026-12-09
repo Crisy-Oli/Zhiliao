@@ -23,6 +23,7 @@ public class NextAnswer implements IHook {
     static Method initLayout;
 
     static Field nextButton;
+    private NextAnswer41910Binding binding41910;
 
     @Override
     public String getName() {
@@ -31,6 +32,14 @@ public class NextAnswer implements IHook {
 
     @Override
     public void init(ClassLoader classLoader) throws Throwable {
+        if (Helper.versionCode == 41910) {
+            binding41910 = NextAnswer41910Binding.resolve(Helper.AnswerPagerFragment,
+                    classLoader.loadClass("com.zhihu.android.mixshortcontainer.MixShortContainerFragment"),
+                    View.class, classLoader.loadClass("com.zhihu.android.mixshortcontainer.support.MixShortEntitySupport"),
+                    classLoader.loadClass("com.zhihu.android.answer.widget.NextAnswerAnimationView"),
+                    classLoader.loadClass("com.zhihu.android.base.widget.ZHFrameLayout"));
+            return;
+        }
         if (Helper.versionCode > 2614) {
             NextContentAnimationView = classLoader.loadClass("com.zhihu.android.mix.widget.NextContentAnimationView");
             try {
@@ -67,9 +76,28 @@ public class NextAnswer implements IHook {
         }
     }
 
+    private static XC_MethodHook hideAfter(Field field) {
+        return new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) throws Throwable {
+                if (!param.hasThrowable()) {
+                    View button = (View) field.get(param.thisObject);
+                    if (button != null) button.setVisibility(View.GONE);
+                }
+            }
+        };
+    }
+
     @Override
     public void hook() throws Throwable {
         if (Helper.prefs.getBoolean("switch_mainswitch", false) && Helper.prefs.getBoolean("switch_nextanswer", false)) {
+            if (binding41910 != null) {
+                XposedBridge.hookMethod(binding41910.pagerSetup, hideAfter(binding41910.pagerButton));
+                XC_MethodHook hideShort = hideAfter(binding41910.shortButton);
+                XposedBridge.hookMethod(binding41910.shortInit, hideShort);
+                XposedBridge.hookMethod(binding41910.shortSetup, hideShort);
+                return;
+            }
             XposedHelpers.findAndHookMethod(Helper.AnswerPagerFragment, "setupNextAnswerBtn", XC_MethodReplacement.returnConstant(null));
             if (initView != null) {
                 XposedBridge.hookMethod(initView, new XC_MethodHook() {

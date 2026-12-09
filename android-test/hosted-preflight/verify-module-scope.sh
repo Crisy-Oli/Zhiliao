@@ -39,6 +39,8 @@ cat > "$pref" <<'PREF'
   <boolean name="switch_mainswitch" value="true" />
   <boolean name="switch_feedad" value="true" />
   <boolean name="switch_autorefresh" value="true" />
+  <boolean name="switch_launchad" value="true" />
+  <boolean name="switch_nextanswer" value="true" />
 </map>
 PREF
 adb push "$pref" /data/local/tmp/zhiliao-lab-preferences.xml
