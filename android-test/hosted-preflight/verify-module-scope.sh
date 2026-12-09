@@ -29,6 +29,30 @@ SELECT module_pkg_name,enabled,app_pkg_name,user_id FROM modules JOIN scope USIN
 SQL
 receipt=$(adb shell "sqlite3 '$db'" < "$sql" | tr -d '\r')
 grep -Fx "$pkg|1|$app|0" <<<"$receipt"
+# Only seed test app's module switches, never accept app consent or signing prompts.
+adb shell am force-stop "$app"
+pref="$RUNNER_TEMP/zhiliao_preferences.xml"
+cat > "$pref" <<'PREF'
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+  <boolean name="switch_mainswitch" value="true" />
+  <boolean name="switch_feedad" value="true" />
+  <boolean name="switch_autorefresh" value="true" />
+</map>
+PREF
+adb push "$pref" /data/local/tmp/zhiliao-lab-preferences.xml
+adb shell 'set -e
+  data=/data/user/0/com.zhihu.android
+  dst=$data/shared_prefs/zhiliao_preferences.xml
+  ctx=$(ls -Zd "$data" | cut -d " " -f1)
+  user=$(stat -c "%u:%g" "$data")
+  mkdir -p "$data/shared_prefs"
+  cp /data/local/tmp/zhiliao-lab-preferences.xml "$dst"
+  chown "$user" "$data/shared_prefs" "$dst"
+  chmod 0771 "$data/shared_prefs"
+  chmod 0600 "$dst"
+  chcon "$ctx" "$data/shared_prefs" "$dst"'
+echo ZHILIAO_HOME_TEST_PREFERENCES_SET
 adb reboot
 sleep 15
 deadline=$((SECONDS+210))
@@ -48,3 +72,5 @@ adb logcat -d -s LSPosed LSPosed-Bridge AndroidRuntime > "$RUNNER_TEMP/zhiliao-i
 grep -F "$pkg" "$RUNNER_TEMP/zhiliao-injection.log" || true
 grep -F 'ZHILIAO_LAB_ATTACHED versionCode=41812' "$RUNNER_TEMP/zhiliao-injection.log"
 echo 'MODULE_CALLBACK_VERIFIED (not yet feed gestures)'
+
+bash android-test/hosted-preflight/inspect-home.sh module_on || echo "HOME_MODULE_ON_BLOCKED status=$?"
