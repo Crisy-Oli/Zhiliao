@@ -6,10 +6,12 @@ lab="${LAB_DIR:-./android-smoke}"
 mkdir -p "$lab"
 host="$lab/zhihu-41812.apk"
 receipt="$lab/install.txt"
-url='https://www.zhihu.com/client/download/1355/zhihuwap64'
+# Pinned official CDN asset; the public /client/download route moves with releases.
+url='https://pkg2.zhimg.com/zhihu-dispatch/futureve-app-market(zhihuwap64)-release-11.18.0(41812)-arm64-v8a-bangcle.apk'
 hash='1fa30844d3e4cfb3c216e7c3f8996747ba4236bf53423dcfde0446985a50273d'
 if ! [[ -f "$host" ]]; then
-  curl -fLsS --retry 2 --max-time 180 -o "$host.part" "$url"
+  curl -fLsS --proto '=https' --retry 2 --max-time 180 -o "$host.part" "$url"
+  printf '%s  %s\n' "$hash" "$host.part" | sha256sum -c
   mv "$host.part" "$host"
 fi
 printf '%s  %s\n' "$hash" "$host" | sha256sum -c
