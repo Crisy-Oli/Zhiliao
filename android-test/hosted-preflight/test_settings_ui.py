@@ -1,6 +1,6 @@
 import unittest
 import xml.etree.ElementTree as ET
-from settings_ui import PACKAGE, PREFIX, classify
+from settings_ui import PACKAGE, PREFIX, classify, diagnostic
 
 def node(parent, name, x=0, resource="", click=False, **extra):
     return ET.SubElement(parent, "node", attrib={"package":PACKAGE, "text":name,
@@ -45,6 +45,19 @@ class SettingsUITest(unittest.TestCase):
         self.assertFalse(classify(root,"module"))
         node(root,"启用知了")
         self.assertTrue(classify(root,"module"))
+
+    def test_native_feed_anchors_remain_required_without_home_label(self):
+        root=ET.Element("hierarchy")
+        node(root,"推荐")
+        node(root,"我的",100,click=True)
+        node(root,"Example guest text is private")
+        self.assertIsNone(classify(root,"mine"))
+        node(root,"",300,resource=PREFIX+"search_container")
+        self.assertIsNone(classify(root,"mine"))
+        node(root,"",400,resource=PREFIX+"feed_content_container")
+        self.assertEqual((130,50),classify(root,"mine"))
+        self.assertEqual(["我的","推荐"],diagnostic(root)["known_labels"])
+        self.assertNotIn("Example",repr(diagnostic(root)))
 
 if __name__ == "__main__":
     unittest.main()

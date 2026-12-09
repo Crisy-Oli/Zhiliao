@@ -34,10 +34,28 @@ tap_point() {
   [[ "$x" =~ ^[0-9]+$ && "$y" =~ ^[0-9]+$ ]]
   live && adb shell input tap "$x" "$y"
 }
+report_state() {
+  local stage=$1 focus view
+  focus=$(adb shell dumpsys window | grep -m1 'mCurrentFocus=' || true)
+  case "$focus" in
+    *com.zhihu.android/*[Ll]ogin*|*com.zhihu.android/*[Aa]uth*) view=signin ;;
+    *com.zhihu.android/*) view=app ;;
+    *permissioncontroller/*|*com.android.systemui/*) view=system ;;
+    *launcher*/*) view=launcher ;;
+    *mCurrentFocus=null*|"") view=none ;;
+    *) view=other ;;
+  esac
+  echo "SETTINGS_UI_FOCUSED_WINDOW $phase $stage $view"
+  if [[ "$view" == app ]] && sample; then
+    printf 'SETTINGS_UI_DIAGNOSTIC %s %s ' "$phase" "$stage"
+    python3 "$ui" diagnostic "$work/screen.xml" || true
+  fi
+}
 take_step() {
   local stage=$1 point
   if ! point=$(await_check "$stage"); then
     echo "SETTINGS_UI_TARGET_NOT_CONFIRMED $phase $stage"
+    report_state "$stage"
     return 21
   fi
   tap_point "$point" || return 22
@@ -54,6 +72,7 @@ take_step mine || exit $?
 take_step gear || exit $?
 if ! await_check native; then
   echo "SETTINGS_UI_NATIVE_PAGE_NOT_CONFIRMED $phase"
+  report_state native
   exit 21
 fi
 echo "SETTINGS_UI_NATIVE_PAGE_OBSERVED $phase"
@@ -69,6 +88,7 @@ fi
 take_step row || exit $?
 if ! await_check module; then
   echo "SETTINGS_UI_MODULE_PAGE_NOT_CONFIRMED $phase"
+  report_state module
   exit 21
 fi
 echo "SETTINGS_UI_MODULE_PAGE_OBSERVED $phase"
