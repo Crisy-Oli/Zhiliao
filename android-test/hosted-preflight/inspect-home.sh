@@ -24,7 +24,37 @@ search_probe() {
     sample nav_after || return 22
     if python3 "$ui" search_open "$work/nav_after.xml"; then
       echo "GUEST_SEARCH_INPUT_FOCUSED $phase"
-      adb shell input keyevent KEYCODE_BACK || return 22
+      # Submit one fixed public query only in the verified Zhihu search activity.
+      if ! adb shell dumpsys activity activities | grep -E 'topResumedActivity=|ResumedActivity:' |
+          grep -E 'com[.]zhihu[.]android/[.]app[.]SearchActivity([[:space:]]|$)' >/dev/null; then
+        echo "GUEST_SEARCH_QUERY_ACTIVITY_UNVERIFIED $phase"
+        return 0
+      fi
+      if ! python3 "$ui" search_blank "$work/nav_after.xml"; then
+        echo "GUEST_SEARCH_QUERY_INPUT_NOT_EMPTY $phase"
+        return 0
+      fi
+      adb shell input text Android || return 22
+      sample search_typed || return 22
+      if ! python3 "$ui" search_typed "$work/search_typed.xml"; then
+        echo "GUEST_SEARCH_QUERY_TEXT_NOT_CONFIRMED $phase"
+        return 0
+      fi
+      echo "GUEST_SEARCH_QUERY_TYPED $phase"
+      adb shell input keyevent KEYCODE_ENTER || return 22
+      for attempt in {1..3}; do
+        sleep 5
+        sample search_result || return 22
+        if adb shell dumpsys activity activities | grep -E 'topResumedActivity=|ResumedActivity:' |
+           grep -E 'com[.]zhihu[.]android/[.]app[.]Search(Lite)?ResultActivity([[:space:]]|$)' >/dev/null; then
+          echo "GUEST_SEARCH_RESULT_ACTIVITY $phase"
+          if python3 "$ui" search_result "$work/search_result.xml"; then
+            echo "GUEST_SEARCH_RESULT_ITEMS_OBSERVED $phase"
+            return 0
+          fi
+        fi
+      done
+      echo "GUEST_SEARCH_RESULT_ITEMS_NOT_CONFIRMED $phase"
     else
       echo "GUEST_SEARCH_NOT_CONFIRMED $phase"
     fi

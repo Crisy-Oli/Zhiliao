@@ -51,10 +51,36 @@ def action(root, choice):
         return (x1+x2)//2,(y1+y2)//2
     return (x1+x2)//2, y1+(y2-y1)//5, y1+(y2-y1)*4//5
 
+def search_status(root, stage):
+    nodes = in_app(root)
+    visible = [n for n in nodes if usable(n)]
+    text = [n.get('text', '').strip() for n in visible]
+    if any('验证码' in x or '输入手机号' in x for x in text) or any(
+            n.get('resource-id') == ID+'privacy_first_root' for n in nodes):
+        return False
+    fields = [n for n in visible if n.get('class') == 'android.widget.EditText'
+              and n.get('focused') == 'true' and n.get('password') != 'true']
+    if stage == 'search_blank':
+        return len(fields) == 1 and not fields[0].get('text','').strip()
+    if stage == 'search_typed':
+        return len(fields) == 1 and fields[0].get('text','').strip() == 'Android'
+    if stage == 'search_result':
+        result_labels = {'综合','内容','用户','视频','全部','文章','回答'}
+        if len(set(text) & result_labels) < 2:
+            return False
+        containers = [n for n in visible if n.get('scrollable') == 'true' and
+                      ('RecyclerView' in n.get('class','') or n.get('resource-id') == ID+'search_list')]
+        return any('android' in l.casefold() and len(l) > len('Android')
+                   for panel in containers for item in in_app(panel)
+                   if (l := item.get('text','').strip()) and usable(item))
+    return False
+
 if __name__ == '__main__':
     root=ET.parse(sys.argv[2])
     if sys.argv[1]=='state':
         inspect(root)
+    elif sys.argv[1] in ('search_blank','search_typed','search_result'):
+        sys.exit(0 if search_status(root,sys.argv[1]) else 21)
     elif sys.argv[1]=='search_open':
         nodes = in_app(root)
         blocked = any('验证码' in (n.get('text','') + n.get('content-desc',''))
